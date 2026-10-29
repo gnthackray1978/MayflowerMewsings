@@ -89,6 +89,18 @@ test('seeded diagram can position its viewport before the first timeline tick an
         drawing.adjustPosition(drawing.TopLayout());
         assert.equal(drawing.graph.nodeCount(), 1);
         assert.ok(Number.isFinite(drawing.dims.currentBB.bottomleft.x));
+        const layout = drawing.TopLayout();
+        layout.processNewSelections(layout.point(root.nodeLink).p);
+        assert.equal(layout.getSelection(root.nodeLink), 3);
+        assert.equal(layout.point(root.nodeLink).m, 10000);
+        drawing.doubleClick({x: -10000, y: -10000});
+        assert.equal(layout.getSelection(root.nodeLink), 3);
+        const {Utils} = await loadModule('Utils');
+        const utils = new Utils(drawing.dims.currentBB, drawing.dims.graph_width, drawing.dims.graph_height);
+        drawing.doubleClick(drawing.dims.mapOffset(utils.toScreen(layout.point(root.nodeLink).p)));
+        assert.equal(layout.getSelection(root.nodeLink), 1);
+        assert.equal(layout.point(root.nodeLink).m, 1);
+        assert.equal(layout.dragList.length, 0);
         drawing.RestartSimulation();
         drawing.adjustPosition(drawing.TopLayout());
         assert.equal(drawing.graph.nodeCount(), 1);

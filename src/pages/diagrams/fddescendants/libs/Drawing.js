@@ -341,6 +341,16 @@ Drawing.prototype ={
         return countonscreen;
     },
 
+    doubleClick: function(position) {
+        const layout = this.TopLayout();
+        if (!layout.selected?.node?.data) return;
+        const utils = new Utils(this.dims.currentBB, this.dims.graph_width, this.dims.graph_height);
+        const selectedPosition = this.dims.mapOffset(utils.toScreen(layout.selected.point.p));
+        if (Math.hypot(position.x - selectedPosition.x, position.y - selectedPosition.y) <= 18) {
+            layout.releaseSelection();
+        }
+    },
+
     mouseDown : function(e){
                 
         const p = this.dims.currentPositionFromScreen(e);

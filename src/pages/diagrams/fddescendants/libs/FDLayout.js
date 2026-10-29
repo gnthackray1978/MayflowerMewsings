@@ -350,6 +350,17 @@ FDLayout.prototype = {
 
     },
 
+    releaseSelection: function () {
+        this.resetMasses();
+        const empty = () => ({node: new Node(-1, null), point: new Point(new Vector(0, 0), 0), distance: -1});
+        this.selected = empty();
+        this.nearest = empty();
+        this.dragged = empty();
+        this.mouseup = true;
+        this.runCount = 0;
+        this._channel.emit('nodeSelected', {value: null});
+    },
+
     resetMasses: function (e) {
 
         var idx = 0;

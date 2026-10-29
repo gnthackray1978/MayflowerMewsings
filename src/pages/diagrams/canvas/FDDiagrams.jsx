@@ -65,6 +65,10 @@ function FDDiagrams(props) {
     return (
         <div>          
          {drawingContainer && <Canvas drawing ={drawingContainer} draw={draw}
+         onDoubleClick={e => {
+            const offset = getOffset(e.currentTarget);
+            drawingContainer.doubleClick({x: e.pageX - offset.left, y: e.pageY - offset.top});
+         }}
          onMouseDown={(e)=>{
             console.log('on mouse down: ' + e.pageX + ' ' + e.pageY + ' '+e.target.localName  );
             
