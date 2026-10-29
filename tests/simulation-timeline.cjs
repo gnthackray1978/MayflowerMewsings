@@ -92,11 +92,21 @@ test('seeded diagram can position its viewport before the first timeline tick an
         const layout = drawing.TopLayout();
         layout.processNewSelections(layout.point(root.nodeLink).p);
         assert.equal(layout.getSelection(root.nodeLink), 3);
-        assert.equal(layout.point(root.nodeLink).m, 10000);
+        assert.equal(layout.point(root.nodeLink).m, 1);
+        layout.processNewSelections(layout.point(root.nodeLink).p);
+        assert.equal(layout.getSelection(root.nodeLink), 1);
+        // A normal double-click selects on its first press; its second press must not deselect.
+        layout.processNewSelections(layout.point(root.nodeLink).p);
+        layout.processNewSelections(layout.point(root.nodeLink).p, false);
         drawing.doubleClick({x: -10000, y: -10000});
         assert.equal(layout.getSelection(root.nodeLink), 3);
         const {Utils} = await loadModule('Utils');
         const utils = new Utils(drawing.dims.currentBB, drawing.dims.graph_width, drawing.dims.graph_height);
+        drawing.doubleClick(drawing.dims.mapOffset(utils.toScreen(layout.point(root.nodeLink).p)));
+        assert.equal(layout.getSelection(root.nodeLink), 4);
+        assert.equal(layout.point(root.nodeLink).m, 10000);
+        // Repeated double-clicks must not overwrite the original mass.
+        layout.pinSelection();
         drawing.doubleClick(drawing.dims.mapOffset(utils.toScreen(layout.point(root.nodeLink).p)));
         assert.equal(layout.getSelection(root.nodeLink), 1);
         assert.equal(layout.point(root.nodeLink).m, 1);

@@ -11,6 +11,7 @@ export class RenderLib{
   clear(ctx) {
       // Zoom changes graph dimensions, not the canvas bitmap. Clear the entire
       // bitmap in device pixels, then restore the display's pixel-ratio scale.
+      this.labels = [];
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -19,14 +20,15 @@ export class RenderLib{
 
   drawPersonMarker(ctx, x, y, selectionId, radius = 12) {
       ctx.save();
-      const selected = selectionId === 3;
+      const selected = selectionId === 3 || selectionId === 4;
+      const ringColor = selectionId === 4 ? '#df3434' : '#087bff';
       if (selected) {
           ctx.beginPath();
           ctx.arc(x, y, radius + 4, 0, Math.PI * 2);
           ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = '#087bff';
+          ctx.strokeStyle = ringColor;
           ctx.lineWidth = 2;
-          ctx.shadowColor = '#087bff';
+          ctx.shadowColor = ringColor;
           ctx.shadowBlur = 12;
           ctx.fill();
           ctx.stroke();
@@ -39,7 +41,7 @@ export class RenderLib{
       ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.fillStyle = fill;
       ctx.fill();
-      ctx.strokeStyle = selected ? '#0786dc' : selectionId === 2 ? '#237f42' : '#103d18';
+      ctx.strokeStyle = selected ? ringColor : selectionId === 2 ? '#237f42' : '#103d18';
       ctx.lineWidth = selected ? 1.5 : 2;
       ctx.stroke();
       ctx.restore();
@@ -187,52 +189,108 @@ export class RenderLib{
           this.drawPersonMarker(ctx, s.x, s.y, selectionId);
 
 
-          if (node.data.RecordLink != undefined) {
-              var name = node.data.RecordLink.Name;
-              var m = layout.nodePoints[node.id].m;
-
-              if (node.data.RecordLink.DescendentCount > 10 && _utils.validDisplayPeriod(node.data.RecordLink.DOB, this.year, 20)) {
-                  _utils.drawText(dims, ctx, s.x, s.y, name + ' ' + node.data.RecordLink.currentDescendantCount, node.data.type, selectionId);
-              }
-
-              if (selectionId == 3) {
-                  _utils.drawText(dims, ctx, s.x, s.y, name + ' ' + m , node.data.type, selectionId);
-              }
-
-              if (selectionId == 2) {
-                  _utils.drawText(dims, ctx, s.x, s.y, name + ' ' + m, node.data.type, selectionId);
-
-                  var bstring = node.data.RecordLink.DOB + ' ' + node.data.RecordLink.BirthLocation;
-
-                  if (bstring == '')
-                      bstring = 'Birth Unknown';
-                  else
-                      bstring = 'Born: ' + bstring;
-
-                  _utils.drawText(dims, ctx, s.x, s.y + 20, bstring, node.data.type, selectionId);
-
-
-                  var dstring = node.data.RecordLink.DOD + ' ' + node.data.RecordLink.DeathLocation;
-
-                  if (dstring == ' ')
-                      dstring = 'Death Unknown';
-                  else
-                      dstring = 'Death: ' + dstring;
-
-                  _utils.drawText(dims, ctx, s.x, s.y + 40, dstring, node.data.type, selectionId);
-                  //that.layout.nodePoints[node.id].m
-
-                  //Occupation
-                  if (node.data.RecordLink.Occupation != '')
-                      _utils.drawText(dims, ctx, s.x, s.y + 60, node.data.RecordLink.Occupation, node.data.type, selectionId);
-
-
-                 // _utils.drawText(map, that.ctx, s.x, s.y + 40, 'mass : ' + that.layout.nodePoints[node.id].m, node.data.type, selectionId);
-              }
+          if (node.data.RecordLink && (selectionId === 3 || selectionId === 4)) {
+              this.labels = this.labels || [];
+              this.labels.push({x: s.x, y: s.y, record: node.data.RecordLink, selected: true});
           }
 
       }
 
+      ctx.restore();
+  }
+
+  // Paint cards after all nodes/edges so graph elements cannot cover the text.
+  drawLabels(ctx) {
+      (this.labels || []).sort((a, b) => Number(a.selected) - Number(b.selected))
+          .forEach(label => this.drawPersonLabel(ctx, label));
+  }
+
+  drawPersonLabel(ctx, {x, y, record, selected}) {
+      ctx.save();
+      const accent = selected ? '#687585' : '#b3831c';
+      const border = selected ? '#c9cdd5' : '#e6b526';
+      const name = String(record.Name || 'Unknown name');
+      const born = 'Born: ' + (Number(record.DOB) > 0 ? record.DOB : 'Unknown');
+      const location = String(record.BirthLocation || 'Location unknown');
+      const wrap = (text, maxWidth) => {
+          const lines = [];
+          let line = '';
+          for (const word of text.split(/\s+/)) {
+              if (line && ctx.measureText(line + ' ' + word).width > maxWidth) {
+                  lines.push(line); line = word;
+              } else line = line ? line + ' ' + word : word;
+          }
+          lines.push(line);
+          return lines;
+      };
+      ctx.font = 'bold 18px Roboto, Arial, sans-serif';
+      const nameLines = wrap(name, 260);
+      const nameWidth = Math.max(...nameLines.map(line => ctx.measureText(line).width));
+      ctx.font = '15px Roboto, Arial, sans-serif';
+      const locationLines = wrap(location, 234);
+      const width = Math.max(205, nameWidth + 28, ctx.measureText(born).width + 50,
+          ...locationLines.map(line => ctx.measureText(line).width + 50));
+      const height = 24 + nameLines.length * 22 + 24 + locationLines.length * 20;
+      const cssWidth = ctx.canvas.width / (ctx.getTransform().a || 1);
+      const cssHeight = ctx.canvas.height / (ctx.getTransform().d || 1);
+      const leftSide = x + 30 + width > cssWidth - 8;
+      const left = leftSide ? Math.max(8, x - width - 30) : x + 30;
+      const top = Math.max(8, Math.min(y - 18, cssHeight - height - 8));
+      const right = left + width;
+      const bottom = top + height;
+      const pointerY = Math.max(top + 16, Math.min(y, bottom - 16));
+      const radius = 10;
+      ctx.beginPath();
+      ctx.moveTo(left + radius, top);
+      ctx.lineTo(right - radius, top); ctx.quadraticCurveTo(right, top, right, top + radius);
+      if (leftSide) {
+          ctx.lineTo(right, pointerY - 9); ctx.lineTo(right + 18, pointerY);
+          ctx.lineTo(right, pointerY + 9);
+      }
+      ctx.lineTo(right, bottom - radius); ctx.quadraticCurveTo(right, bottom, right - radius, bottom);
+      ctx.lineTo(left + radius, bottom); ctx.quadraticCurveTo(left, bottom, left, bottom - radius);
+      if (!leftSide) {
+          ctx.lineTo(left, pointerY + 9); ctx.lineTo(left - 18, pointerY);
+          ctx.lineTo(left, pointerY - 9);
+      }
+      ctx.lineTo(left, top + radius); ctx.quadraticCurveTo(left, top, left + radius, top);
+      ctx.closePath();
+      ctx.fillStyle = selected ? '#f8f9fb' : '#fcf7e7';
+      ctx.strokeStyle = border; ctx.lineWidth = 1.25;
+      ctx.shadowColor = 'rgba(30, 40, 55, 0.16)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+      ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.stroke();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillStyle = selected ? '#101923' : '#282824';
+      ctx.font = 'bold 18px Roboto, Arial, sans-serif';
+      nameLines.forEach((line, i) => ctx.fillText(line, left + 14, top + 12 + i * 22));
+      let rowY = top + 16 + nameLines.length * 22;
+      ctx.font = '15px Roboto, Arial, sans-serif';
+      ctx.fillStyle = '#36404a';
+      ctx.fillText(born, left + 42, rowY);
+      this.drawLabelIcon(ctx, left + 17, rowY + 1, accent, false);
+      rowY += 24;
+      locationLines.forEach((line, i) => ctx.fillText(line, left + 42, rowY + i * 20));
+      this.drawLabelIcon(ctx, left + 17, rowY, accent, true);
+      ctx.restore();
+  }
+
+  drawLabelIcon(ctx, x, y, color, location) {
+      ctx.save(); ctx.translate(x, y);
+      ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineWidth = 1.7;
+      if (location) {
+          ctx.beginPath(); ctx.moveTo(7, 18);
+          ctx.bezierCurveTo(4, 14, 0, 10, 0, 7);
+          ctx.arc(7, 7, 7, Math.PI, 0);
+          ctx.bezierCurveTo(14, 10, 10, 14, 7, 18); ctx.fill();
+          ctx.beginPath(); ctx.arc(7, 7, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff'; ctx.fill();
+      } else {
+          ctx.strokeRect(0, 3, 14, 13);
+          ctx.beginPath(); ctx.moveTo(0, 7); ctx.lineTo(14, 7);
+          ctx.moveTo(4, 0); ctx.lineTo(4, 5); ctx.moveTo(10, 0); ctx.lineTo(10, 5); ctx.stroke();
+          for (let col = 0; col < 3; col++) for (let row = 0; row < 2; row++)
+              ctx.fillRect(2 + col * 4, 9 + row * 4, 2, 2);
+      }
       ctx.restore();
   }
 

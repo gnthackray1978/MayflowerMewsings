@@ -55,6 +55,8 @@ function FDDiagrams(props) {
             idx++;
         });
 
+        renderer.drawLabels(ctx);
+
         channel.emit( "energy",  {value: drawing.energyCount.toFixed(2) });
              
       } 
@@ -76,6 +78,7 @@ function FDDiagrams(props) {
               let pos = getOffset(e.target);
 
               const tp = {
+                  clickCount: e.detail,
                   top: pos.top,
                   left: pos.left,
                   pageX : e.pageX,

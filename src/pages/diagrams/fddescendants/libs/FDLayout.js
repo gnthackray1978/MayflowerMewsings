@@ -274,80 +274,33 @@ FDLayout.prototype = {
         }
     },
 
-    //formerly mousedown
-    processNewSelections: function (p) {        
-        console.log('mouseDown_');
-
+    processNewSelections: function (p, toggleSelection = true) {
         this.mouseup = false;
-
-       // var p = this.drawing.currentPositionFromScreen(p);
-
-        var newNearest = this.nearestPoint(p);
-
-        if (newNearest.node != null) {
-
-            if (newNearest.node.id != this.selected.node.id) {
-                this.selected.point.m = 1;
-                this.resetMasses();
-
-                this.selected = newNearest;
-
-                console.log('selected changed: ' + this.selected);
-
-                this.notifySelection(this.selected);
-            }
-
-            if (newNearest.node.id != this.nearest.node.id) {
-                this.nearest = newNearest;
-                this.notifyHighLight(this.nearest);
-            }
-
-            if (newNearest.node.id != this.dragged.node.id) {
-                this.dragged = newNearest;
-            }
+        const nearest = this.nearestPoint(p);
+        if (!nearest.node) return;
+        if (toggleSelection && nearest.node.id === this.selected.node.id &&
+            this.getSelection(nearest.node) === 3) {
+            this.releaseSelection();
+            return;
         }
-
-        if (this.selected.node !== null) {
-        //    this.selectionMass = this.dragged.point.m;
-
-
-
-            if (this.dragged.node.id != -1) {
-
-                var idx = 0;
-                var found = false;
-                while (idx < this.dragList.length) {
-                    if (this.dragList[idx] != null &&
-                        this.dragList[idx].id == newNearest.node.id) {
-                        found = true;
-                    }
-                    idx++;
-                }
-
-                if (!found) {
-                    this.dragList.push({ id: this.dragged.node.id, m: this.dragged.point.m });
-                    this.dragged.point.m = 10000;
-                }
-
-
-            }
-
-
-
-
+        if (nearest.node.id !== this.selected.node.id) {
+            this.resetMasses();
+            this.selected = nearest;
+            this.notifySelection(this.selected);
         }
+        this.nearest = nearest;
+        this.dragged = nearest;
+        this.runCount = 0;
+    },
 
-        
-
-
-        // if (e.target.id == "up") this.drawing.moving = 'UP';
-        // if (e.target.id == "dn") this.drawing.moving = 'DOWN';
-        // if (e.target.id == "we") this.drawing.moving = 'WEST';
-        // if (e.target.id == "no") this.drawing.moving = 'NORTH';
-        // if (e.target.id == "es") this.drawing.moving = 'EAST';
-        // if (e.target.id == "so") this.drawing.moving = 'SOUTH';
-        // if (e.target.id == "de") this.drawing.moving = 'DEBUG';
-
+    pinSelection: function () {
+        if (!this.selected?.node?.data) return;
+        const id = this.selected.node.id;
+        if (!this.dragList.some(entry => entry && entry.id === id)) {
+            this.dragList.push({id, m: this.selected.point.m});
+            this.selected.point.m = 10000;
+        }
+        this.runCount = 0;
     },
 
     releaseSelection: function () {
@@ -442,7 +395,7 @@ FDLayout.prototype = {
             }
 
             if (selectedPersonId !== '' && selectedPersonId == nodePersonId && node.data.type != 'infonode') {
-                return 3;
+                return this.dragList.some(entry => entry && entry.id === node.id) ? 4 : 3;
             }
             else if (this.nearest !== null && this.nearest.node !== null && this.nearest.node.id === node.id) {
                 return 2;

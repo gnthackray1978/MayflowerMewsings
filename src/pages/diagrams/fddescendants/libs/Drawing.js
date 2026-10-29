@@ -119,15 +119,6 @@ Drawing.prototype ={
             infoGraph.newEdge(centreNode, dobNode, { type: 'data', directional: false });
         }
 
-        if (entry.data.RecordLink.DOD != '') {
-            var dodNode = infoGraph.newNode({
-                label: 'DOD:' + entry.data.RecordLink.DOD,
-                parentId: entry.data.RecordLink.PersonId,
-                type: 'infonode'
-            });
-
-            infoGraph.newEdge(centreNode, dodNode, { type: 'data', directional: false });
-        }
 
         if (entry.data.RecordLink.BirthLocation != '') {
             var blocNode = infoGraph.newNode({
@@ -139,15 +130,6 @@ Drawing.prototype ={
             infoGraph.newEdge(centreNode, blocNode, { type: 'data', directional: false });
         }
 
-        if (entry.data.RecordLink.DeathLocation != '') {
-            var dlocNode = infoGraph.newNode({
-                label: 'Died:' + entry.data.RecordLink.DeathLocation,
-                parentId: entry.data.RecordLink.PersonId,
-                type: 'infonode'
-            });
-
-            infoGraph.newEdge(centreNode, dlocNode, { type: 'data', directional: false });
-        }
 
         return new FDLayout(this.channel,infoGraph,
             {dims: new DrawingDimensions(200, 200)}, this.settings, entry, parentLayout, centreNode);
@@ -347,7 +329,11 @@ Drawing.prototype ={
         const utils = new Utils(this.dims.currentBB, this.dims.graph_width, this.dims.graph_height);
         const selectedPosition = this.dims.mapOffset(utils.toScreen(layout.selected.point.p));
         if (Math.hypot(position.x - selectedPosition.x, position.y - selectedPosition.y) <= 18) {
-            layout.releaseSelection();
+            if (layout.getSelection(layout.selected.node) === 4) {
+                layout.releaseSelection();
+            } else {
+                layout.pinSelection();
+            }
         }
     },
 
@@ -355,7 +341,7 @@ Drawing.prototype ={
                 
         const p = this.dims.currentPositionFromScreen(e);
      
-        this.TopLayout().processNewSelections(p);
+        this.TopLayout().processNewSelections(p, e.clickCount !== 2);
     },
 
     mouseUp : function(){
