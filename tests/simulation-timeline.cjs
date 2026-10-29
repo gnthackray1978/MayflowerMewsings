@@ -111,6 +111,30 @@ test('seeded diagram can position its viewport before the first timeline tick an
         assert.equal(layout.getSelection(root.nodeLink), 1);
         assert.equal(layout.point(root.nodeLink).m, 1);
         assert.equal(layout.dragList.length, 0);
+        // Fast press/release between animation frames still moves and wakes a settled graph.
+        layout.runCount = 200;
+        layout.totalEnergy = () => 0;
+        assert.equal(drawing.DrawRequired(), false);
+        const before = drawing.dims.centrePoint;
+        drawing.SetMovementX(1);
+        drawing.SetMovementX(0);
+        assert.notEqual(drawing.dims.centrePoint, before);
+        assert.equal(drawing.DrawRequired(), true);
+        const beforeZoom = drawing.dims.graph_width;
+        drawing.ZoomIn(1);
+        drawing.ZoomIn(0);
+        assert.ok(drawing.dims.graph_width > beforeZoom);
+        assert.equal(drawing.DrawRequired(), true);
+        // Hit radius stays 18 CSS pixels at different zoom levels.
+        for (const zoom of [0.1, 1, 5]) {
+            drawing.dims.graph_width = 1000 * zoom;
+            drawing.dims.graph_height = 800 * zoom;
+            const camera = new Utils(drawing.dims.currentBB, drawing.dims.graph_width, drawing.dims.graph_height);
+            const position = camera.toScreen(layout.point(root.nodeLink).p);
+            assert.equal(layout.nearestPoint(camera.fromScreen({x: position.x + 12, y: position.y})).node, root.nodeLink);
+            assert.equal(layout.nearestPoint(camera.fromScreen({x: position.x + 24, y: position.y})).node, null);
+        }
+
         drawing.RestartSimulation();
         drawing.adjustPosition(drawing.TopLayout());
         assert.equal(drawing.graph.nodeCount(), 1);

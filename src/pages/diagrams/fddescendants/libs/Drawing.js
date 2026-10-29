@@ -69,17 +69,33 @@ Drawing.prototype ={
     SetMovementX: function (x) {
         //console.log('movement x: ' + x);
         this.dims.movementx = x;
+        if (x !== 0) {
+            this.dims.UpdateLocation();
+            this.needsRedraw = true;
+        }
     },
     SetMovementY: function (y) {    
         this.dims.movementy = y;
+        if (y !== 0) {
+            this.dims.UpdateLocation();
+            this.needsRedraw = true;
+        }
     },
     // done like this to make compatible with other diagrams.
     // needs changing in the future.
     ZoomOut: function (z) {
         this.dims.zoomVelocity = z;
+        if (z !== 0) {
+            this.dims.UpdateLocation();
+            this.needsRedraw = true;
+        }
     },
     ZoomIn: function (z) {
         this.dims.zoomVelocity = z;
+        if (z !== 0) {
+            this.dims.UpdateLocation();
+            this.needsRedraw = true;
+        }
     },
     
     AddLayout : function(parentLayout, entry){
@@ -173,7 +189,11 @@ Drawing.prototype ={
 
     },
 
-    DrawRequired : function(){  
+    DrawRequired : function(){
+        if (this.needsRedraw) {
+            this.needsRedraw = false;
+            return true;
+        }
 
         if(this.dims.zoomVelocity!==0 || this.dims.movementx!==0 || this.dims.movementy!==0){
             return true;

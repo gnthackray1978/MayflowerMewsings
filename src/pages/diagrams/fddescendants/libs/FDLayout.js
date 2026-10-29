@@ -3,6 +3,7 @@ import {Vector} from "../types/Vector.js";
 import {Node} from "../types/Node.js";
 import {Point} from "../types/Point.js";
 import {Spring} from "../types/Spring.js";
+import {Utils} from './Utils.js';
 
 export function FDLayout(channel, graph, drawing, settings, parentNode, parentLayout, firstNode, dataSource) {
     this._channel = channel;
@@ -417,12 +418,15 @@ FDLayout.prototype = {
 
     //Find the nearest point to a particular position
     nearestPoint : function (pos) {
-        var min = { node: null, point: null, distance: 1 };
+        var min = { node: null, point: null, distance: 18 };
+        const dims = this.drawing.dims;
+        const utils = new Utils(dims.currentBB, dims.graph_width, dims.graph_height);
+        const pointer = utils.toScreen(pos);
         var t = this;
         this.graph.nodes.forEach(function (n) {
             if (n.data.type == 'normal') {
                 var point = t.point(n);
-                var distance = point.p.subtract(pos).magnitude();
+                var distance = utils.toScreen(point.p).subtract(pointer).magnitude();
 
                 if (min.distance === null || distance < min.distance) {
                     min = { node: n, point: point, distance: distance };
