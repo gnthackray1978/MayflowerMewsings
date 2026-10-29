@@ -107,7 +107,9 @@ function TopButtons(props) {
     //console.log('top buttons: ', selection);
 
     return (
-      <Toolbar>
+      <Toolbar sx={{position: 'sticky', top: 0, zIndex: theme.zIndex.appBar,
+          backgroundColor: 'transparent', pointerEvents: 'none',
+          '& > :not(#titleButton)': {pointerEvents: 'auto'}}}>
           {selection.appId != 1 && <IconButton
             className={classes.menuButton}
             color="inherit"
@@ -158,8 +160,11 @@ function TopButtons(props) {
 
 
 
-          <Button id = "titleButton" color="inherit"  className={classes.grow}>
-              <Typography variant="h6" color="inherit"  className ={classes.tolowerBtn}>
+          <Button id="titleButton" color="inherit" className={classes.grow} disableRipple
+              sx={{backgroundColor: 'transparent', '&:hover': {backgroundColor: 'transparent'},
+                  pointerEvents: 'none'}}>
+              <Typography variant="h6" color="inherit" className={classes.tolowerBtn}
+                  sx={{backgroundColor: theme.palette.background.paper, px: 1, py: 0.25, borderRadius: 1}}>
                   {selection.title}
               </Typography>
           </Button>
