@@ -37,7 +37,7 @@ import {styles} from "./styles/styles.jsx";
             }}
           ></Box>
 
-        <div><ImageButton url = {user.picture} onClick={()=>setIdsLoginScreenVisible(true)}/></div>
+        <div><ImageButton url={user.picture} name={user.name || user.email} onClick={()=>setIdsLoginScreenVisible(true)}/></div>
             
         <GooglePopup open={IdsLogInDetailsVisible} ProfileObj ={user}>
                 <div style = {{marginLeft : '-15px'}}>
@@ -58,6 +58,7 @@ function GoogleIDSConnect(props) {
     const client = useApolloClient();
     //console.log('GoogleIDSConnect');
     const [user, setUser] = useState(undefined);
+    const [signInError, setSignInError] = useState('');
   
 
 
@@ -134,14 +135,26 @@ function GoogleIDSConnect(props) {
 
   
     useEffect (()=>{
-      /* global google */
-      google.accounts.id.initialize({
+      let timeout;
+      const showLoadError = () => {
+        clearTimeout(timeout);
+        setSignInError('Google sign-in could not load. Check your connection or browser blockers, then refresh the page.');
+      };
+      const initialize = () => {
+        clearTimeout(timeout);
+        const googleId = window.google && window.google.accounts && window.google.accounts.id;
+        if (!googleId) {
+          showLoadError();
+          return;
+        }
+        setSignInError('');
+        googleId.initialize({
         client_id:  config.client_id,
         callback : loggedIn,
         auto_select: true
       });
   
-      google.accounts.id.renderButton(
+      googleId.renderButton(
         document.getElementById('signInDiv'),
         {
           theme : 'outline',
@@ -149,8 +162,32 @@ function GoogleIDSConnect(props) {
         }
       );
   
-      google.accounts.id.prompt(); // Display the One Tap dialog
-   
+      googleId.prompt(); // Display the One Tap dialog
+      };
+
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        initialize();
+        return;
+      }
+
+      let script = document.getElementById('gsi-client');
+      const needsScript = !script;
+      if (needsScript) {
+        script = document.createElement('script');
+        script.id = 'gsi-client';
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+      }
+      script.addEventListener('load', initialize);
+      script.addEventListener('error', showLoadError);
+      timeout = setTimeout(showLoadError, 15000);
+      if (needsScript) document.head.appendChild(script);
+
+      return () => {
+        clearTimeout(timeout);
+        script.removeEventListener('load', initialize);
+        script.removeEventListener('error', showLoadError);
+      };
     },[]);
   
   
@@ -177,6 +214,7 @@ function GoogleIDSConnect(props) {
   
     return (
       <div  className = {classes.googleContainer}>
+        {signInError && <div role="alert">{signInError}</div>}
         { 
           renderElement()
         }
