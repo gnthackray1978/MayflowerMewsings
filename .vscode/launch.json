@@ -5,6 +5,15 @@
     "version": "0.2.0",
     "configurations": [ 
         {
+            "type": "chrome",
+            "request": "launch",
+            "name": "Launch website",
+            "userDataDir": "${env:LOCALAPPDATA}/MayflowerMewsings/ChromeDebug",
+            "url": "http://localhost:1234",
+            "webRoot": "${workspaceFolder}",
+            "preLaunchTask": "Start website"
+        },
+        {
             "name": "Attach",
             "port": 1234,
             "request": "attach",
