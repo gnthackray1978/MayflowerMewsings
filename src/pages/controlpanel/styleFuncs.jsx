@@ -3,6 +3,30 @@ import {lighten, makeStyles} from '@mui/styles';
  
 
 export const useStyles = makeStyles((theme) => ({
+    toolbarHeading: {
+      fontSize: '20px',
+      lineHeight: '24px',
+      fontWeight: 'bold',
+      marginBottom: '6px',
+    },
+    toolbarButtons: {
+      display: 'flex',
+      flexDirection: 'row',
+      gap: '16px',
+    },
+    toolbarButton: {
+      minHeight: '38px',
+      width: '160px',
+      maxWidth: '100%',
+      padding: '4px 14px',
+      fontSize: '16px',
+      whiteSpace: 'nowrap',
+      color: 'black',
+    },
+    dupesButton: {
+      textTransform: 'none',
+      fontWeight: 'normal',
+    },
     x: {
       padding: "1px",
       color: "red",

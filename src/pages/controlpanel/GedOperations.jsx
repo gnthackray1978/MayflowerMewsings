@@ -1,10 +1,8 @@
-import React, { Component , useEffect, useState} from 'react';
-import { Grid, Link } from '@material-ui/core';
-import { MuiFileInput } from 'mui-file-input';
+import React, { useEffect, useState } from 'react';
+import { Button, Grid, Link } from '@material-ui/core';
 import {useStyles} from './styleFuncs.jsx';
-import { makeStyles } from '@material-ui/core/styles';
 import {addGed, updatePlaceCacheLocations, updatePersonLocations,getGEDSelectionInfo,
-    addPersonLocations,addPersons,addDupes} from './data.jsx';
+    addPersonLocations,addPersons,addDupes,uploadPersonsCsv} from './data.jsx';
 
 
 
@@ -12,21 +10,63 @@ import {addGed, updatePlaceCacheLocations, updatePersonLocations,getGEDSelection
 const GedOperations = ({ file, handleChange,handleResponse,timeStamp }) => {
 
     const [gedinfo,setGedinfo] = React.useState({});
+    const [csvUploading, setCsvUploading] = useState(false);
+    const [csvMessage, setCsvMessage] = useState('');
+    const [dupesProcessing, setDupesProcessing] = useState(false);
+    const [gedUploading, setGedUploading] = useState(false);
+    const [gedMessage, setGedMessage] = useState('');
+    const gedInput = React.useRef(null);
+    const csvInput = React.useRef(null);
+
+    const uploadCsv = (event) => {
+        const csvFile = event.target.files[0];
+        event.target.value = '';
+        if (!csvFile || csvUploading) return;
+
+        if (!/\.csv$/i.test(csvFile.name)) {
+            setCsvMessage('Please select a CSV file.');
+            return;
+        }
+
+        setCsvUploading(true);
+        setCsvMessage(`Uploading ${csvFile.name}...`);
+        uploadPersonsCsv((response) => {
+            setCsvUploading(false);
+            if (response.status === 'success') {
+                setCsvMessage(`Uploaded ${csvFile.name}.`);
+                handleResponse(`CSV uploaded: ${csvFile.name}`, response);
+            } else {
+                const error = response.data;
+                const detail = error?.response?.data;
+                const validationErrors = detail?.errors
+                    ? Object.values(detail.errors).flat().join('; ') : '';
+                const message = typeof detail === 'string' ? detail
+                    : detail?.error || detail?.detail || validationErrors || detail?.title
+                        || error?.message || 'Upload failed';
+                const description = detail?.record != null
+                    ? `Record ${detail.record}: ${message}` : message;
+                setCsvMessage(`CSV upload failed: ${description}`);
+                handleResponse('CSV upload failed', { status: 'error', data: description });
+            }
+        }, csvFile);
+    };
 
     
 
-    const importGEDClicked = (event,id) => {
+    const uploadGed = (event) => {
+        const gedFile = event.target.files[0];
+        event.target.value = '';
+        if (!gedFile || gedUploading) return;
+        handleChange(gedFile);
+        setGedUploading(true);
+        setGedMessage(`Uploading ${gedFile.name}...`);
         addGed((response)=>{
-            handleResponse('GED Imported', response);                       
-        }, file);
-        
-        event.preventDefault() ;
-    };
-
-    const clearGEDClicked = (event,id) => {
-            
-        
-        event.preventDefault() ;
+            setGedUploading(false);
+            setGedMessage(response.status === 'success'
+                ? `Uploaded ${gedFile.name}.` : `GED upload failed: ${gedFile.name}.`);
+            handleResponse('GED Imported', response);
+            handleChange(null);
+        }, gedFile);
     };
     
     const importPeopleClicked = (event,id) => {
@@ -39,14 +79,13 @@ const GedOperations = ({ file, handleChange,handleResponse,timeStamp }) => {
         event.preventDefault() ;
     };
     
-    const createDupeListClicked = (event,id) => {
-        console.log('create dupe list clicked');
-        
+    const dupesClicked = () => {
+        if (dupesProcessing) return;
+        setDupesProcessing(true);
         addDupes((response)=>{
-            handleResponse('Created Dupe List', response);
+            setDupesProcessing(false);
+            handleResponse('Dupes', response);
         });
-
-        event.preventDefault() ;
     };
     const addMissingLocationsClicked = (event,id) => {
         console.log('add missing locations clicked');
@@ -94,27 +133,37 @@ const GedOperations = ({ file, handleChange,handleResponse,timeStamp }) => {
 
     return (
         <Grid container spacing={2} style = {{marginLeft : '5px'}}>
-            <Grid xs={6}>
-                <div className={classes.sectionHeader}>Upload GED files here</div>
-                <MuiFileInput value={file} className={classes.test} placeholder="Upload image here..." onChange={handleChange} />
-                <div></div>
-                {file &&  
-                    <div>
-                        <span> <Link id="upload" href="#" onClick={(event) => importGEDClicked(event, file)}>Upload</Link></span>                        
-                        <span> <Link id="clear-upload" href="#" onClick={(event) => clearGEDClicked(event, file)}>Clear</Link></span>                        
-                    </div>
-                }   
+            <Grid item style={{ flex: '0 0 auto' }}>
+                <div className={classes.toolbarHeading}>Uploads</div>
+                <input ref={gedInput} type="file" accept=".ged,.gedcom" hidden
+                    onChange={uploadGed} disabled={gedUploading} />
+                <input ref={csvInput} type="file" accept=".csv,text/csv" hidden
+                    onChange={uploadCsv} disabled={csvUploading} />
+                <div className={classes.toolbarButtons}>
+                    <Button variant="outlined" className={classes.toolbarButton} disabled={gedUploading}
+                        onClick={() => gedInput.current.click()}>
+                        {gedUploading ? 'Uploading GED...' : 'Upload GED'}
+                    </Button>
+                    <Button variant="outlined" className={classes.toolbarButton} disabled={csvUploading}
+                        onClick={() => csvInput.current.click()}>
+                        {csvUploading ? 'Uploading CSV...' : 'Upload CSV'}
+                    </Button>
+                </div>
+                <div role="status" aria-live="polite">{gedMessage}</div>
+                <div role="status" aria-live="polite">{csvMessage}</div>
             </Grid>
-
-            <Grid xs={6}>
-                <div></div>
+            <Grid item style={{ flex: '0 0 auto', marginLeft: '24px' }}>
+                <div className={classes.toolbarHeading}>Actions</div>
+                <Button variant="outlined" className={`${classes.toolbarButton} ${classes.dupesButton}`}
+                    disabled={dupesProcessing} onClick={dupesClicked}>
+                    {dupesProcessing ? 'Creating Dupe List...' : 'Create Dupe List'}
+                </Button>
             </Grid>
-            <Grid xs={12} >
+            <Grid item xs={12} >
                 <div className={classes.sectionHeader} style ={{marginTop : '15px'}}>Operations</div>
-                {(oktoprocess(gedinfo) || oktodupe(gedinfo)) && <div className={classes.sectionHeader}>People and Events</div>}                
+                {oktoprocess(gedinfo) && <div className={classes.sectionHeader}>People and Events</div>}
                 {oktoprocess(gedinfo) && <div><Link href="#" onClick={(event) => importPeopleClicked(event, 1)}>Import Persons</Link>
                     </div>}             
-                {oktodupe(gedinfo) && <div><Link href="#" onClick={(event) => createDupeListClicked(event, 1)}>Create Dupe List</Link></div>}
                 {(oktomissinglocs(gedinfo) || oktogeocode(gedinfo)|| oktoupdatecounties(gedinfo)) && <div className={classes.sectionHeader}>Location Processing</div>}
                 {oktomissinglocs(gedinfo) && <div><Link href="#" onClick={(event) => addMissingLocationsClicked(event, 1)}>Adding missing locations</Link></div>}
                 {oktogeocode(gedinfo) && <div><Link href="#" onClick={(event) => updatePlaceCacheClicked(event, 1)}>GeoCode Location entries</Link></div>}                            
@@ -160,17 +209,6 @@ const oktoprocess =(d)=>{
     if(!d) return false;
 
     if(!d.personsProcessed)
-        return true;
-
-    return false;
-};
-
-const oktodupe =(d)=>{
-    if(!d) return false;
-
-    if(d.dupesProcessed) return false;
-
-    if(d.personsProcessed && d.missingLocationsProcessed)
         return true;
 
     return false;

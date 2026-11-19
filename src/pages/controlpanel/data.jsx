@@ -65,6 +65,12 @@ export const addPersons = (complete) => {
     callPostAction(complete, 'data/persons/add');
 };
 
+export const uploadPersonsCsv = (complete, file) => {
+    return callPostAction(complete,
+        `data/persons/csv?fileName=${encodeURIComponent(file.name)}`,
+        file, 'text/csv');
+};
+
 export const addDupes = (complete) => {
     //return AddDupes(complete);
     callPostAction(complete, 'data/dupes');
