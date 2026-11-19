@@ -72,22 +72,23 @@ function TopButtons(props) {
     const route = useLocation();
 
     const {siteDialogOpen, siteDialogClose,
-       showAppListDialog, ShowFuncListDialog, funcDialogOpen , showControlPanelDialog,
+       ShowAppListDialog, ShowFuncListDialog, funcDialogOpen , showControlPanelDialog,
        funcDialogClose, metaSubset,showTreeSelectorDialog, controlPanelDialogOpen,controlPanelDialogClose,
        treeSelectorDialogOpen,treeSelectorDialogClose, toggleDiagramControls, title, refetch} = props;
 
     const classes =  topButtonStyles(theme);
  
       //console.log(props);
-    var selection = getPageName(location.pathname, metaSubset.sites);
+    var selection = getPageName(route.pathname, metaSubset.sites);
 
     const showDiagramControls = selection.appId === 2;
     const showControlPanelControls = selection.appId === 11;
-    const showAppList  =  (metaSubset.sites && metaSubset.sites.length > 1) || (metaSubset.funcs && metaSubset.funcs.length > 1);
+    const showAppList = metaSubset.siteCount > 1;
+    const isHomePage = route.pathname === '/' || route.pathname === '/default';
 
     //console.log('top buttons: ', title);
 
-    if(title == 'No Data' || title == ''){
+    if(showDiagramControls && (title == 'No Data' || title == '')){
       selection.title = 'Select Tree';
     }
     else{     
@@ -163,10 +164,10 @@ function TopButtons(props) {
           <Button id="titleButton" color="inherit" className={classes.grow} disableRipple
               sx={{backgroundColor: 'transparent', '&:hover': {backgroundColor: 'transparent'},
                   pointerEvents: 'none'}}>
-              <Typography variant="h6" color="inherit" className={classes.tolowerBtn}
+              {!isHomePage && <Typography variant="h6" color="inherit" className={classes.tolowerBtn}
                   sx={{backgroundColor: theme.palette.background.paper, px: 1, py: 0.25, borderRadius: 1}}>
                   {selection.title}
-              </Typography>
+              </Typography>}
           </Button>
           
           {route.pathname === '/fddescendants' && <IconButton
@@ -194,9 +195,10 @@ function TopButtons(props) {
             <IconButton
               className={classes.menuButton}
               color="inherit"
-              aria-label="Menu"
+              sx={{color: 'text.primary', backgroundColor: 'background.paper', mr: 1}}
+              aria-label="Applications menu"
               onClick={()=>{
-                  if(showAppListDialog)
+                  if(ShowAppListDialog)
                     siteDialogClose();
                   else
                     siteDialogOpen();
