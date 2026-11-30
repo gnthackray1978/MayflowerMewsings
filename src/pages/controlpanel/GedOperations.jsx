@@ -111,7 +111,7 @@ const GedOperations = ({ file, handleChange,handleResponse,timeStamp }) => {
         console.log('update county country clicked');
 
         updatePersonLocations((response)=>{
-            handleResponse('Updated place cache County and Country fields', response);
+            handleResponse('Applied cached coordinates to people', response);
         });
 
         event.preventDefault() ;
@@ -167,7 +167,7 @@ const GedOperations = ({ file, handleChange,handleResponse,timeStamp }) => {
                 {(oktomissinglocs(gedinfo) || oktogeocode(gedinfo)|| oktoupdatecounties(gedinfo)) && <div className={classes.sectionHeader}>Location Processing</div>}
                 {oktomissinglocs(gedinfo) && <div><Link href="#" onClick={(event) => addMissingLocationsClicked(event, 1)}>Adding missing locations</Link></div>}
                 {oktogeocode(gedinfo) && <div><Link href="#" onClick={(event) => updatePlaceCacheClicked(event, 1)}>GeoCode Location entries</Link></div>}                            
-                {oktoupdatecounties(gedinfo) && <div><Link href="#" onClick={(event) => updateCountyCountryClicked(event, 1)}>Update County and Country fields of FTMPerson table</Link></div>}
+                {oktoupdatecounties(gedinfo) && <div><Link href="#" onClick={(event) => updateCountyCountryClicked(event, 1)}>Apply cached coordinates to people</Link></div>}
             </Grid>
         </Grid>
     );
