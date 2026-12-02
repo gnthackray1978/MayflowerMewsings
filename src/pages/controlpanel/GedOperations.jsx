@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Grid, Link } from '@material-ui/core';
 import {useStyles} from './styleFuncs.jsx';
+import DriveExports from './DriveExports.jsx';
 import {addGed, updatePlaceCacheLocations, updatePersonLocations,getGEDSelectionInfo,
     addPersonLocations,addPersons,addDupes,uploadPersonsCsv} from './data.jsx';
 
@@ -159,6 +160,7 @@ const GedOperations = ({ file, handleChange,handleResponse,timeStamp }) => {
                     {dupesProcessing ? 'Creating Dupe List...' : 'Create Dupe List'}
                 </Button>
             </Grid>
+            <DriveExports onDuplicatesImported={() => handleResponse('Duplicate list imported', { status: 'success' })} />
             <Grid item xs={12} >
                 <div className={classes.sectionHeader} style ={{marginTop : '15px'}}>Operations</div>
                 {oktoprocess(gedinfo) && <div className={classes.sectionHeader}>People and Events</div>}
