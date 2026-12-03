@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Grid, Link } from '@material-ui/core';
+import { Button, Link } from '@material-ui/core';
 import { settings } from '../../shared/common.js';
 import DuplicateSuggestions from './DuplicateSuggestions.jsx';
 import { getToken } from '../../shared/GoogleIDS/libs/googleFuncs.jsx';
@@ -23,7 +23,7 @@ export async function driveRequest(path, options = {}, publicRequest = false) {
     return data;
 }
 
-export default function DriveExports({ onDuplicatesImported }) {
+export default function DriveExports({ onDuplicatesImported, activeTab = 'drive', duplicateTools, onTabChange }) {
     const [configured, setConfigured] = useState(null);
     const [connection, setConnection] = useState(null);
     const [job, setJob] = useState(null);
@@ -133,32 +133,50 @@ export default function DriveExports({ onDuplicatesImported }) {
     };
     const date = (value) => new Date(value).toLocaleString('en-GB', { timeZone: 'Europe/London' });
 
-    return <Grid item xs={12} style={{ marginTop: 20 }}>
-        <h3 style={{ marginBottom: 8 }}>Genealogy exports</h3>
-        <p>Send all your imported trees to your genealogy Drive as a new dated snapshot.</p>
-        {configured === false && <p>Export to Drive has not been configured on the server yet.</p>}
-        {configured === null && <p>Checking export connection...</p>}
-        {configured && <>
-            <p>{connection?.connected ? `Export account: ${connection.email}` : 'Connect your separate genealogy Google account.'}
-                {connection?.folderUrl && <> · <Link href={connection.folderUrl} target="_blank" rel="noopener noreferrer">Open exports folder</Link></>}</p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <Button variant="outlined" onClick={connect} disabled={busy || connecting || active(job)}>
-                    {connecting ? 'Connecting...' : connection?.connected ? 'Reconnect export Drive' : 'Connect export Drive'}
-                </Button>
-                <Button variant="contained" color="primary" onClick={start}
-                    disabled={!connection?.connected || busy || connecting || active(job)}>
-                    {busy || active(job) ? 'Exporting...' : 'Export to Drive'}
-                </Button>
-                <Button variant="outlined" onClick={() => refresh().catch((error) => setMessage(error.message))} disabled={busy}>Refresh connection</Button>
-                {connection?.connected && <Button onClick={disconnect} disabled={busy || connecting || active(job)}>Disconnect export Drive</Button>}
-            </div>
-            {active(job) && <p role="status">{labels[job.status]}</p>}
-            {job?.status === 'failed' && <p role="alert">{job.error || 'Export failed. Retry the export.'}</p>}
-            {lastSuccessful && <p>Exported {lastSuccessful.rows.toLocaleString('en-GB')} people · {date(lastSuccessful.completedAt)} ·{' '}
-                <Link href={lastSuccessful.fileUrl} target="_blank" rel="noopener noreferrer">Open in Drive</Link>
-                {lastSuccessful.metadataUrl && <> · <Link href={lastSuccessful.metadataUrl} target="_blank" rel="noopener noreferrer">Field guide</Link></>}</p>}
-        </>}
-        {configured && connection?.connected && <DuplicateSuggestions connection={connection} request={driveRequest} onImported={onDuplicatesImported} />}
-        {message && <p role="status" aria-live="polite">{message}</p>}
-    </Grid>;
+    return <>
+        <section className="cp-panel" role="tabpanel" id="cp-panel-drive" aria-labelledby="cp-tab-drive" hidden={activeTab !== 'drive'}>
+            <div className="cp-section-heading"><div><h2>Genealogy exports</h2>
+                <p>Send all your imported trees to your genealogy Drive as a new dated snapshot.</p></div></div>
+            {configured === false && <p>Export to Drive has not been configured on the server yet.</p>}
+            {configured === null && <p role="status">Checking export connection...</p>}
+            {configured && <>
+                <div className="cp-drive-account">
+                    <div><span className="cp-eyebrow">Export account</span>
+                        <strong>{connection?.connected ? connection.email : 'Connect your separate genealogy Google account.'}</strong>
+                        {connection?.folderUrl && <Link href={connection.folderUrl} target="_blank" rel="noopener noreferrer">Open exports folder</Link>}
+                    </div>
+                    <span className={`cp-badge${connection?.connected ? ' cp-badge-success' : ''}`}>{connection?.connected ? 'Connected' : 'Not connected'}</span>
+                    <details className="cp-drive-menu">
+                        <summary aria-label="Drive connection settings" title="Drive connection settings">&#8942;</summary>
+                        <div className="cp-drive-menu-list">
+                            {connection?.connected && <Button onClick={connect} disabled={busy || connecting || active(job)}>{connecting ? 'Connecting...' : 'Reconnect export Drive'}</Button>}
+                            <Button onClick={() => refresh().catch(error => setMessage(error.message))} disabled={busy}>Refresh connection</Button>
+                            {connection?.connected && <Button onClick={disconnect} disabled={busy || connecting || active(job)}>Disconnect export Drive</Button>}
+                        </div>
+                    </details>
+                </div>
+                <div className="cp-actions">
+                    {!connection?.connected && <Button variant="outlined" onClick={connect} disabled={busy || connecting || active(job)}>
+                        {connecting ? 'Connecting...' : 'Connect export Drive'}</Button>}
+                    <Button variant="contained" color="primary" onClick={start} disabled={!connection?.connected || busy || connecting || active(job)}>
+                        {busy || active(job) ? 'Exporting...' : 'Export to Drive'}</Button>
+                </div>
+                {job?.status === 'failed' && <p className="cp-drive-message" role="alert">{job.error || 'Export failed. Retry the export.'}</p>}
+                {lastSuccessful && <div className="cp-export-result"><h3>Latest snapshot</h3>
+                    <p>Exported {lastSuccessful.rows.toLocaleString('en-GB')} people · {date(lastSuccessful.completedAt)}</p>
+                    <div className="cp-actions"><Link href={lastSuccessful.fileUrl} target="_blank" rel="noopener noreferrer">Open in Drive</Link>
+                        {lastSuccessful.metadataUrl && <Link href={lastSuccessful.metadataUrl} target="_blank" rel="noopener noreferrer">Field guide</Link>}</div>
+                </div>}
+            </>}
+            {message && <p className="cp-drive-message" role="status" aria-live="polite">{message}</p>}
+        </section>
+        <section className="cp-panel" role="tabpanel" id="cp-panel-duplicates" aria-labelledby="cp-tab-duplicates" hidden={activeTab !== 'duplicates'}>
+            {configured && connection?.connected
+                ? <DuplicateSuggestions connection={connection} request={driveRequest} onImported={onDuplicatesImported} />
+                : <><div className="cp-section-heading"><div><h2>Duplicate suggestions</h2><p>Connect your genealogy Drive to preview a results CSV.</p></div></div>
+                    {onTabChange && <Button variant="outlined" onClick={() => onTabChange('drive')}>Open Drive tab</Button>}</>}
+            {duplicateTools}
+        </section>
+        {active(job) && <p className="cp-operation-status" role="status">{labels[job.status]}</p>}
+    </>;
 }

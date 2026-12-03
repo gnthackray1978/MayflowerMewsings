@@ -1,0 +1,6 @@
+{
+  "extends": "@parcel/config-default",
+  "transformers": {
+    "src/pages/controlpanel/ControlPanel.css": ["@parcel/transformer-css"]
+  }
+}

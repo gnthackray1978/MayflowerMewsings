@@ -80,7 +80,7 @@ export default function DuplicateSuggestions({ connection, request, onImported }
     };
 
     const complete = preview?.reportType === 'complete' && !!preview?.importToken;
-    return <section style={{ marginTop: 28 }} aria-label="Duplicate suggestions">
+    return <section className="cp-duplicates" aria-label="Duplicate suggestions">
         <h3 style={{ marginBottom: 8 }}>Duplicate suggestions</h3>
         <p>Create a results CSV for you or ChatGPT to fill, then preview its matches.</p>
         <p>Samples are preview-only. Complete reports can replace your duplicate list after preview.</p>
@@ -97,19 +97,19 @@ export default function DuplicateSuggestions({ connection, request, onImported }
             </Button>
         </div>
         {message && <p role="status">{message}</p>}
-        {preview && <div>
+        {preview && <div className="cp-duplicate-preview">
             <p role="status">Previewed {preview.groups.length} match group{preview.groups.length === 1 ? '' : 's'} ({preview.personCount} person records).</p>
-            {complete && !imported && <>
+            {complete && !imported && <div className="cp-duplicate-summary">
                 <p>{preview.personCount === 0
                     ? 'This complete report contains no matches. Importing it will clear your ' + preview.existingEntries + ' existing duplicate entries.'
                     : 'This complete report will replace your ' + preview.existingEntries + ' existing duplicate entries with ' + preview.personCount + ' entries.'}</p>
-                <Button variant="contained" color="secondary" onClick={replace} disabled={!!busy}>
+                <Button variant="outlined" className="cp-replace-button" onClick={replace} disabled={!!busy}>
                     {busy === 'import' ? 'Replacing duplicate list...' : 'Replace duplicate list'}
                 </Button>
-            </>}
+            </div>}
             {preview.reportType === 'sample' && <p>Sample report: preview only.</p>}
             {preview.groups.length > 100 && <p>Showing the first 100 groups. The import includes all {preview.groups.length} groups.</p>}
-            {preview.groups.slice(0, 100).map(group => <div key={group.groupId}>
+            <div className="cp-match-groups" role="region" aria-label="Duplicate match groups" tabIndex={0}>{preview.groups.slice(0, 100).map(group => <div key={group.groupId}>
                 <h4>{group.groupId}</h4>
                 <div style={{ overflowX: 'auto' }}>
                     <table style={{ width: '100%', minWidth: 640, borderCollapse: 'collapse', textAlign: 'left' }}>
@@ -123,7 +123,7 @@ export default function DuplicateSuggestions({ connection, request, onImported }
                         </tr>)}</tbody>
                     </table>
                 </div>
-            </div>)}
+            </div>)}</div>
         </div>}
     </section>;
 }

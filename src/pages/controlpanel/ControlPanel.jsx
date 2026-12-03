@@ -1,321 +1,174 @@
-import React, { Component, useState,useEffect } from 'react'; 
-import Box from '@mui/material/Box';
-import Grid from '@mui/material/Unstable_Grid2';
-import GEDTable from './GEDTable';
-import { useTheme } from '@mui/material/styles';
-import {useStyles} from './styleFuncs.jsx';
-import {getPlaceInfo,getPeopleInfo, selectGEDFile, deleteGEDFile} from './data.jsx';
-import GedOperations from './GedOperations.jsx';
+import React, { useEffect, useState } from 'react';
+import { connect } from 'react-redux';
+import { Button, Tabs, Tab } from '@mui/material';
+import PeopleOutlineIcon from '@mui/icons-material/PeopleOutline';
+import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
+import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
+import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
+import { getPlaceInfo, getPeopleInfo, getGEDFiles, getGEDSelectionInfo, selectGEDFile, deleteGEDFile } from './data.jsx';
+import GEDTable from './GEDTable.jsx';
+import GedOperations from './GedOperations.jsx';
 import MessageContainer from './signalr/MessageContainer.jsx';
-import { connect  } from "react-redux";
+import './ControlPanel.css';
 
-function PlaceStats(props){    
-    const theme = useTheme();
-    const classes = useStyles(theme);
-    let {timeStamp} = props;
-    
-    const [placeStats,setPlaceStats] = React.useState({
-        placesCount: 60,
-        badLocationsCount: 70,
-        unsearched: 80,
-        notFound: 90
-    });
+const tabs = ['Imports', 'Duplicates', 'Places', 'Drive'];
+const number = value => value == null ? '\u2014' : Number(value).toLocaleString('en-GB');
 
-    useEffect(() => {
-        getPlaceInfo((data)=>{
-            if(data && data.status === 'success')
-                setPlaceStats(data.data);
-        });
-    }, [timeStamp]);
-
-
-    return (
-        <div>
-            <div className={classes.sectionHeader}>Place Stats</div>
-            <div id="placesCount">Places: {placeStats.placesCount}</div>
-            <div id="incompleteCount">Bad Names: {placeStats.badLocationsCount}</div>
-            <div id="unsearchedCount">Unsearched: {placeStats.unsearched}</div>
-            <div id="notfoundCount">Not Found: {placeStats.notFound}</div>
-        </div>
-    );
-
-}
-  
-
-function PersonStats(props){    
-    const theme = useTheme();
-    const classes = useStyles(theme);
-    let {timeStamp} = props;
-
-    const [peopleStats,setPeopleStats] = React.useState({
-        dupeEntryCount: 10,
-        originMappingCount: 20,
-        personViewCount: 30,
-        marriagesCount: 40,
-        treeRecordCount: 50
-    });
-
-    useEffect(() => {
-        console.log('use effect person stats')
-        getPeopleInfo((data)=>{
-            if(data && data.status === 'success')
-                setPeopleStats(data.data);        
-        });
-    }, [timeStamp]);
-
-
-    return (
-        <div>
-            <div className={classes.sectionHeader}>People Stats</div>
-            <div id="dupeCount">Dupes: {peopleStats.dupeEntryCount }</div> 
-            <div id="originCount">Origin Mappings: {peopleStats.originMappingCount}</div>
-            <div id="personCount">Persons: {peopleStats.personViewCount}</div>
-            <div id="marriagecount">Marriages: {peopleStats.marriagesCount}</div>
-            <div id="treerecordcount">Match Trees: {peopleStats.treeRecordCount}</div>
-        </div>
-    );
-
+function Stat({ icon: Icon, value, label, id }) {
+    return <div className="cp-stat" id={id}>
+        <Icon className="cp-stat-icon" aria-hidden="true" />
+        <div><strong>{number(value)}</strong><span>{label}</span></div>
+    </div>;
 }
 
+export function ControlPanel({ config }) {
+    const [tab, setTab] = useState('imports');
+    const [revision, setRevision] = useState(0);
+    const [people, setPeople] = useState(null);
+    const [places, setPlaces] = useState(null);
+    const [imports, setImports] = useState(null);
+    const [selection, setSelection] = useState(null);
+    const [loadErrors, setLoadErrors] = useState({});
+    const [messages, setMessages] = useState([{ msgType: 'announce', message: 'Starting up' }]);
+    const [connectionStatus, setConnectionStatus] = useState('Connecting');
+    const [feedbackOpen, setFeedbackOpen] = useState(true);
+    const [importBusy, setImportBusy] = useState(false);
 
-
-function ControlPanel(props) {  
-
-
-    let emptyParams = {    
-        msgnotificationhub: "Not Set",
-        client_id :"Not Set",
-        identityEndpoint : "Not Set",
-        forumUrl :"Not Set",
-        forumImgUrl :  "Not Set",
-        apiBaseUrl : "Not Set",
-        graphqlUrl : "Not Set",
-        
-      };
-
-
-    const config = props?.config ?? emptyParams;
-  
-
-    const theme = useTheme();
-    const classes = useStyles(theme);
-    //const [timeStamp,setTimeStamp] = React.useState(Date.now());
-    const [file, setFile] = React.useState(null);
-    const [connection, setConnection] = useState();
-
-    const initSettingsState = {
-        timeStamp : Date.now(),
-        messages: [{ msgType: 'announce', message: 'starting up'}]
-    };
-
-    const [settingsState, setSettingsState] = useState(initSettingsState);
-
+    const append = (msgType, message) => setMessages(current => [...current, { msgType, message }]);
     const handleResponse = (comment, response) => {
-        setSettingsState(prevState => ({
-            timeStamp: response.status === 'success' ? Date.now() : prevState.timeStamp,
-            messages: [
-                ...prevState.messages,
-                {
-                    msgType: response.status === 'success' ? 'success' : 'error',
-                    message:  comment + `${response.status !== 'success' ? ': ' + response.data : ''}`,
-                }
-            ]
-        }));
-
+        const success = response?.status === 'success';
+        const detail = typeof response?.data === 'string' ? response.data : response?.data?.message;
+        append(success ? 'success' : 'error', success ? comment : `${comment}: ${detail || 'The request could not complete.'}`);
+        if (success) setRevision(value => value + 1);
     };
 
-
-
-    const handleChange = (newFile) => {
-      setFile(newFile);
-    };
-
-
-    const start = () => {
-        try {
-          const connection = new HubConnectionBuilder()                         
-                              .withUrl(config.msgnotificationhub,
-                                  { withCredentials: false })
-                              .configureLogging(LogLevel.Information)
-                              .build();
-        
-          connection.on("announce", function (message1, message2) {                            
-            //  console.log("Notify" + user + ' ' + message);     
-              let t = message1 + ' ' + message2;
-             
-             // setMessages( messages => [...messages, { msgType:'announce' , message: t }]);                 
-                setSettingsState(prevState => ({
-                    timeStamp: prevState.timeStamp,
-                    messages: [...prevState.messages, { msgType: 'announce', message: t }],
-                    locations: prevState.locations,
-                    location: prevState.location
-                }));
-          });
-          
-          connection.on("crud", function (message1, message2) {                            
-              //console.log("crud" + message1 + ' ' + message2 + ' ' + messages[0].message);     
-             //let t = [...messages, { msgType:'crud' , message: message1 }] ;
-             
-           //   setMessages(messages =>[...messages, { msgType:'crud' , message: message1 }] );                 
-                setSettingsState(prevState => ({
-                    timeStamp: prevState.timeStamp,
-                    messages: [...prevState.messages, { msgType: 'crud', message: message1 }],
-                    locations: prevState.locations,
-                    location: prevState.location
-                }));
-          });
-  
-          connection.on("refresh", function (message1, message2) {                            
-            //  console.log("Notify" + user + ' ' + message);     
-           //   let t = 'refresh: ' + message1;
-             
-         //     setMessages( messages => [...messages, { msgType:'refresh' , message: message1 }]);                 
-                setSettingsState(prevState => ({
-                    timeStamp: prevState.timeStamp,
-                    messages: [...prevState.messages, { msgType: 'refresh', message: message1 }],
-                    locations: prevState.locations,
-                    location: prevState.location
-                }));
-          });
-  
-          connection.onclose(e => {
-        //    setConnection();        
-          });
-    
-          try {
-              connection.start();
-              console.log("SignalR Connected."); 
-   
-          } catch (err) {
-              console.log(err);
-            //  setTimeout(start, 5000);
-          }
-  
-          setConnection(connection);
-  
-  
-        } catch (e) {
-          console.log(e);
-        }
-    }
-     
-    const clearClicked = (event) => {
-        console.log('clearClicked ');
-        
-       // setMessages([{ msgType: 'announce', message: 'cleared'}]);
-    
-        setSettingsState(prevState => ({
-            timeStamp: prevState.timeStamp,
-            messages: [{ msgType: 'announce', message: 'cleared'}]
-        }));
-        event.preventDefault() ;
-    };
-    
-
-    const selectGEDClick = (event, id) => {
-        // console.log('select clicked: ' + id);
-         
-         selectGEDFile(id, ()=>{
-             console.log('complete');
-             setSettingsState(prevState => ({
-                timeStamp: new Date(),// yes we need to refresh all the info screens
-                messages: [...prevState.messages, { msgType: 'crud', message: 'GED Selected' }]
-             }));
-         });
-     
-         event.preventDefault() ;
-    };
-     
-    const deleteGEDClick = (event, id) => {            
-        deleteGEDFile(id, (result)=>{
-            console.log('delete GED complete');
-        
-            if(result.status == 'success'){
-                setSettingsState(prevState => ({
-                    timeStamp: new Date(),// yes we need to refresh all the info screens
-                    messages: [...prevState.messages, { msgType: 'crud', message: 'GED deleted'}]
-                }));
-            }
-            else{
-                setSettingsState(prevState => ({
-                    timeStamp: prevState.timeStamp,
-                    messages: [...prevState.messages, { msgType: 'error', message: result.data}]
-                }));
-            }
-        
-        });
-    
-        event.preventDefault() ;
-    };
-     
-
-
-    const closeConnection = async () => {
-        try {
-            await connection.stop();
-        } catch (e) {
-            console.log(e);
-        }
-    }
-    
     useEffect(() => {
-        console.log('pre connect to hub ');
-        if(!connection && settingsState?.messages.length === 1) {
-            console.log('connect to hub');
-            start();
-        }        
-    }, [settingsState?.messages]);
+        let current = true;
+        setLoadErrors({});
+        const read = (key, request, setter) => request(response => {
+            if (!current) return;
+            if (response?.status === 'success') setter(response.data);
+            else {
+                setter(null);
+                setLoadErrors(errors => ({ ...errors, [key]: true }));
+            }
+        });
+        read('people', getPeopleInfo, setPeople);
+        read('places', getPlaceInfo, setPlaces);
+        read('imports', getGEDFiles, setImports);
+        // Clear stale operation eligibility while the selected import is refreshed.
+        setSelection(null);
+        read('selection', getGEDSelectionInfo, setSelection);
+        return () => { current = false; };
+    }, [revision]);
 
-        return (
-            <Box sx={{ flexGrow: 1 }} style={{width: '98%', margin: 'auto', height : '450px'}}>
-                           
-              <Grid container spacing={2}>
-                <Grid xs={6}>                   
-                    <div className={classes.sectionHeader}>Uploaded GED  Files</div>
-                    <GEDTable timeStamp = {settingsState?.timeStamp}   selectGEDClick ={selectGEDClick} deleteGEDClick={deleteGEDClick} ></GEDTable>   
-                </Grid> 
+    useEffect(() => {
+        let current = true;
+        if (!config?.msgnotificationhub || config.msgnotificationhub === 'Not Set') {
+            setConnectionStatus('Unavailable');
+            return undefined;
+        }
+        const hub = new HubConnectionBuilder().withUrl(config.msgnotificationhub, { withCredentials: false })
+            .withAutomaticReconnect().configureLogging(LogLevel.Warning).build();
+        const receive = (type, first, second) => {
+            if (current) append(type, [first, second].filter(value => value != null && value !== '').join(' '));
+        };
+        hub.on('announce', (first, second) => receive('announce', first, second));
+        hub.on('crud', first => receive('crud', first));
+        hub.on('refresh', first => receive('refresh', first));
+        hub.onreconnecting(() => { if (current) setConnectionStatus('Reconnecting'); });
+        hub.onreconnected(() => { if (current) setConnectionStatus('Connected'); });
+        hub.onclose(() => { if (current) setConnectionStatus('Disconnected'); });
+        setConnectionStatus('Connecting');
+        hub.start().then(() => {
+            if (current) { setConnectionStatus('Connected'); append('announce', 'API connected'); }
+        }).catch(() => {
+            if (current) { setConnectionStatus('Disconnected'); append('error', 'Feedback connection unavailable. Reload to reconnect.'); }
+        });
+        return () => { current = false; hub.stop().catch(() => {}); };
+    }, [config?.msgnotificationhub]);
 
-                <Grid xs={3}>
-                   <PersonStats timeStamp = {settingsState?.timeStamp}></PersonStats>
-                </Grid>
-                <Grid xs={3}>                   
-                   <PlaceStats timeStamp = {settingsState?.timeStamp}></PlaceStats>
-                </Grid>
+    const selected = imports?.find(row => row.selected);
+    const changeImport = (event, id) => {
+        event.preventDefault();
+        if (importBusy) return;
+        setImportBusy(true);
+        setSelection(null);
+        selectGEDFile(id, response => {
+            setImportBusy(false); handleResponse('Import selected', response);
+            if (response?.status !== 'success') setRevision(value => value + 1);
+        });
+    };
+    const deleteImport = (event, id) => {
+        event.preventDefault();
+        if (importBusy) return;
+        setImportBusy(true);
+        deleteGEDFile(id, response => { setImportBusy(false); handleResponse('Import deleted', response); });
+    };
 
-                <Grid xs={6}>
-                    <GedOperations timeStamp = {settingsState?.timeStamp} file ={file} 
-                        handleChange = {handleChange} 
-                        handleResponse = {handleResponse} ></GedOperations>
-                </Grid>
-               
-                <Grid xs={6}>
-                    <div className={classes.sectionHeader}>Feedback</div>
-                    <MessageContainer messages = {settingsState?.messages} clearClicked = {clearClicked}></MessageContainer>              
-                </Grid>
-              </Grid>
-            </Box>
-          );
-    
+    const selectedSummary = <div className="cp-selected-import">
+        <div><span className="cp-eyebrow">Selected import</span>
+            <strong title={selected?.name}>{selected?.name || 'Select an imported file to use its processing tools.'}</strong></div>
+        {selected && <a href="/ftmtrees">View trees</a>}
+    </div>;
+
+    return <main className={`control-panel${feedbackOpen ? '' : ' cp-feedback-collapsed'}`}>
+        <h1 className="cp-sr-only">Control panel</h1>
+        <div className="cp-stats" aria-label="Genealogy statistics">
+            <Stat icon={PeopleOutlineIcon} label="People" value={people?.personViewCount} id="personCount" />
+            <Stat icon={AccountTreeOutlinedIcon} label="Trees" value={people?.treeRecordCount} id="treerecordcount" />
+            <Stat icon={ContentCopyOutlinedIcon} label="Duplicate entries" value={people?.dupeEntryCount} id="dupeCount" />
+            <Stat icon={UploadFileOutlinedIcon} label="Imports" value={imports?.length} id="importCount" />
+        </div>
+        {Object.keys(loadErrors).length > 0 && <div className="cp-load-error" role="alert">
+            Some control-panel data could not be loaded. <Button onClick={() => setRevision(value => value + 1)}>Retry</Button>
+        </div>}
+        <div className="cp-layout">
+            <div className="cp-workspace">
+                <Tabs value={tab} onChange={(_event, value) => setTab(value)} className="cp-tabs"
+                    variant="scrollable" scrollButtons="auto" aria-label="Control panel work areas">
+                    {tabs.map(label => <Tab key={label} value={label.toLowerCase()} label={label}
+                        id={`cp-tab-${label.toLowerCase()}`} aria-controls={`cp-panel-${label.toLowerCase()}`} />)}
+                </Tabs>
+                <GedOperations activeTab={tab} selection={selection} hasSelection={!!selected && !importBusy}
+                    handleResponse={handleResponse} selectedSummary={selectedSummary} onTabChange={setTab} onBusyChange={setImportBusy}>
+                    <GEDTable rows={imports} loading={imports === null && !loadErrors.imports} error={loadErrors.imports}
+                        selectGEDClick={changeImport} deleteGEDClick={deleteImport} disabled={importBusy} />
+                </GedOperations>
+                <div className="cp-secondary-stats" aria-label="Place and relationship statistics">
+                    <span id="placesCount"><strong>{number(places?.placesCount)}</strong> Places</span>
+                    <span id="unsearchedCount"><strong>{number(places?.unsearched)}</strong> Unsearched</span>
+                    <span id="incompleteCount"><strong>{number(places?.badLocationsCount)}</strong> Bad names</span>
+                    <span id="notfoundCount"><strong>{number(places?.notFound)}</strong> Not found</span>
+                    <span id="originCount"><strong>{number(people?.originMappingCount)}</strong> Origin mappings</span>
+                    <span id="marriagecount"><strong>{number(people?.marriagesCount)}</strong> Marriages</span>
+                </div>
+            </div>
+            <aside className="cp-feedback" aria-label="Feedback">
+                <div className="cp-feedback-heading">
+                    <h2>Feedback</h2>
+                    <Button className="cp-icon-button" onClick={() => setFeedbackOpen(value => !value)}
+                        aria-expanded={feedbackOpen} aria-controls="cp-feedback-content"
+                        aria-label={feedbackOpen ? 'Collapse Feedback' : 'Expand Feedback'}>
+                        {feedbackOpen ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+                    </Button>
+                </div>
+                <div id="cp-feedback-content" hidden={!feedbackOpen}>
+                    <MessageContainer messages={messages} clearClicked={event => {
+                        event.preventDefault(); setMessages([{ msgType: 'announce', message: 'Feedback cleared' }]);
+                    }} />
+                </div>
+                <div className="cp-connection-status" role="status">
+                    <span className={`cp-status-dot${connectionStatus === 'Connected' ? ' is-connected' : ''}`} />
+                    {feedbackOpen ? `API ${connectionStatus.toLowerCase()}` : <span className="cp-sr-only">API {connectionStatus.toLowerCase()}</span>}
+                </div>
+            </aside>
+        </div>
+    </main>;
 }
 
-
-
-const mapStateToProps = state => {
- 
-    let config = state.ids.IdServParams;
-  
-    if(window.location.origin.includes('gnthackray'))
-      config = state.ids.GNTServParams;   
-  
-    return {
-      config : config,
-    };
-  };
-  
-  const mapDispatchToProps = dispatch => {
-     
-    return {};
-  };
-  
-  export default connect(mapStateToProps, mapDispatchToProps)(ControlPanel);
+const mapStateToProps = state => ({ config: window.location.origin.includes('gnthackray') ? state.ids.GNTServParams : state.ids.IdServParams });
+export default connect(mapStateToProps)(ControlPanel);

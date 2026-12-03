@@ -1,228 +1,101 @@
-import React, { useEffect, useState } from 'react';
-import { Button, Grid, Link } from '@material-ui/core';
-import {useStyles} from './styleFuncs.jsx';
+import React, { useEffect, useRef, useState } from 'react';
+import { Button } from '@material-ui/core';
 import DriveExports from './DriveExports.jsx';
-import {addGed, updatePlaceCacheLocations, updatePersonLocations,getGEDSelectionInfo,
-    addPersonLocations,addPersons,addDupes,uploadPersonsCsv} from './data.jsx';
+import { addGed, updatePlaceCacheLocations, updatePersonLocations, addPersonLocations, addPersons, addDupes, uploadPersonsCsv } from './data.jsx';
 
+export default function GedOperations({ activeTab, selection, hasSelection, handleResponse, selectedSummary, children, onTabChange, onBusyChange }) {
+    const [busy, setBusy] = useState('');
+    const [message, setMessage] = useState('');
+    const gedInput = useRef(null);
+    const csvInput = useRef(null);
+    useEffect(() => { onBusyChange?.(!!busy); }, [busy, onBusyChange]);
 
-
-
-const GedOperations = ({ file, handleChange,handleResponse,timeStamp }) => {
-
-    const [gedinfo,setGedinfo] = React.useState({});
-    const [csvUploading, setCsvUploading] = useState(false);
-    const [csvMessage, setCsvMessage] = useState('');
-    const [dupesProcessing, setDupesProcessing] = useState(false);
-    const [gedUploading, setGedUploading] = useState(false);
-    const [gedMessage, setGedMessage] = useState('');
-    const gedInput = React.useRef(null);
-    const csvInput = React.useRef(null);
-
-    const uploadCsv = (event) => {
-        const csvFile = event.target.files[0];
+    const upload = (event, csv) => {
+        const file = event.target.files?.[0];
         event.target.value = '';
-        if (!csvFile || csvUploading) return;
-
-        if (!/\.csv$/i.test(csvFile.name)) {
-            setCsvMessage('Please select a CSV file.');
-            return;
-        }
-
-        setCsvUploading(true);
-        setCsvMessage(`Uploading ${csvFile.name}...`);
-        uploadPersonsCsv((response) => {
-            setCsvUploading(false);
+        if (!file || busy) return;
+        if (csv && !/\.csv$/i.test(file.name)) { setMessage('Please select a CSV file.'); return; }
+        setBusy(csv ? 'csv' : 'ged');
+        setMessage(`Uploading ${file.name}...`);
+        (csv ? uploadPersonsCsv : addGed)(response => {
+            setBusy('');
             if (response.status === 'success') {
-                setCsvMessage(`Uploaded ${csvFile.name}.`);
-                handleResponse(`CSV uploaded: ${csvFile.name}`, response);
+                setMessage(`Uploaded ${file.name}.`);
+                handleResponse(`${csv ? 'CSV' : 'GED'} uploaded: ${file.name}`, response);
             } else {
                 const error = response.data;
                 const detail = error?.response?.data;
-                const validationErrors = detail?.errors
-                    ? Object.values(detail.errors).flat().join('; ') : '';
-                const message = typeof detail === 'string' ? detail
-                    : detail?.error || detail?.detail || validationErrors || detail?.title
-                        || error?.message || 'Upload failed';
-                const description = detail?.record != null
-                    ? `Record ${detail.record}: ${message}` : message;
-                setCsvMessage(`CSV upload failed: ${description}`);
-                handleResponse('CSV upload failed', { status: 'error', data: description });
+                const validation = detail?.errors ? Object.values(detail.errors).flat().join('; ') : '';
+                const reason = typeof detail === 'string' ? detail
+                    : detail?.error || detail?.detail || validation || detail?.title || error?.message || 'Upload failed';
+                const description = detail?.record != null ? `Record ${detail.record}: ${reason}` : reason;
+                setMessage(`Upload failed: ${description}`);
+                handleResponse('Upload failed', { status: 'error', data: description });
             }
-        }, csvFile);
+        }, file);
     };
 
-    
-
-    const uploadGed = (event) => {
-        const gedFile = event.target.files[0];
-        event.target.value = '';
-        if (!gedFile || gedUploading) return;
-        handleChange(gedFile);
-        setGedUploading(true);
-        setGedMessage(`Uploading ${gedFile.name}...`);
-        addGed((response)=>{
-            setGedUploading(false);
-            setGedMessage(response.status === 'success'
-                ? `Uploaded ${gedFile.name}.` : `GED upload failed: ${gedFile.name}.`);
-            handleResponse('GED Imported', response);
-            handleChange(null);
-        }, gedFile);
-    };
-    
-    const importPeopleClicked = (event,id) => {
-        console.log('import people clicked');
-        
-        addPersons((response)=>{
-            handleResponse('Imported People', response);                       
-        });
-
-        event.preventDefault() ;
-    };
-    
-    const dupesClicked = () => {
-        if (dupesProcessing) return;
-        setDupesProcessing(true);
-        addDupes((response)=>{
-            setDupesProcessing(false);
-            handleResponse('Dupes', response);
+    const run = (key, action, label) => {
+        if (busy) return;
+        setBusy(key); setMessage(`${label}...`);
+        action(response => {
+            setBusy('');
+            setMessage(response.status === 'success' ? `${label} finished.` : `${label} could not complete. See Feedback for details.`);
+            handleResponse(label, response);
         });
     };
-    const addMissingLocationsClicked = (event,id) => {
-        console.log('add missing locations clicked');
 
-        addPersonLocations((response)=>{
-            handleResponse('Added Missing Locations to cache', response);
-        });
+    const ready = hasSelection && !!selection;
+    const legacyDuplicates = <div className="cp-legacy-tool">
+        <div><h3>Built-in duplicate search</h3><p>Use the existing MSGAPI matcher to create the duplicate list.</p></div>
+        <Button variant="outlined" disabled={!!busy} onClick={() => run('dupes', addDupes, 'Duplicate search')}>
+            {busy === 'dupes' ? 'Creating Dupe List...' : 'Create Dupe List'}
+        </Button>
+    </div>;
 
-        event.preventDefault() ;
-
-    };
-    
-    const updatePlaceCacheClicked = (event,id) => {     
-        updatePlaceCacheLocations((response)=>{
-            handleResponse('Updated Place Cache', response);
-        });
-
-        event.preventDefault() ;
-    };
-
-    const updateCountyCountryClicked = (event,id) => {
-        //geocoder controller
-        console.log('update county country clicked');
-
-        updatePersonLocations((response)=>{
-            handleResponse('Applied cached coordinates to people', response);
-        });
-
-        event.preventDefault() ;
-    };
-    
-
-    useEffect(() => {
-        getGEDSelectionInfo((data)=>{
-          //  console.log('ged info');
-            if(data && data.status == 'success'){
-                setGedinfo(data.data);
-                console.log('ged info: ' +data.data);
-            }
-          }
-        );
-    }, [timeStamp]);
-
-    const classes = useStyles();
-
-    return (
-        <Grid container spacing={2} style = {{marginLeft : '5px'}}>
-            <Grid item style={{ flex: '0 0 auto' }}>
-                <div className={classes.toolbarHeading}>Uploads</div>
-                <input ref={gedInput} type="file" accept=".ged,.gedcom" hidden
-                    onChange={uploadGed} disabled={gedUploading} />
-                <input ref={csvInput} type="file" accept=".csv,text/csv" hidden
-                    onChange={uploadCsv} disabled={csvUploading} />
-                <div className={classes.toolbarButtons}>
-                    <Button variant="outlined" className={classes.toolbarButton} disabled={gedUploading}
-                        onClick={() => gedInput.current.click()}>
-                        {gedUploading ? 'Uploading GED...' : 'Upload GED'}
-                    </Button>
-                    <Button variant="outlined" className={classes.toolbarButton} disabled={csvUploading}
-                        onClick={() => csvInput.current.click()}>
-                        {csvUploading ? 'Uploading CSV...' : 'Upload CSV'}
-                    </Button>
+    return <>
+        <section className="cp-panel" role="tabpanel" id="cp-panel-imports" aria-labelledby="cp-tab-imports" hidden={activeTab !== 'imports'}>
+            <div className="cp-section-heading">
+                <div><h2>Imported files</h2><p>Upload and manage your genealogy sources.</p></div>
+                <div className="cp-actions">
+                    <input ref={gedInput} type="file" accept=".ged,.gedcom" hidden onChange={event => upload(event, false)} disabled={!!busy} aria-label="GED file" />
+                    <input ref={csvInput} type="file" accept=".csv,text/csv" hidden onChange={event => upload(event, true)} disabled={!!busy} aria-label="CSV file" />
+                    <Button variant="outlined" disabled={!!busy} onClick={() => gedInput.current.click()}>{busy === 'ged' ? 'Uploading GED...' : 'Upload GED'}</Button>
+                    <Button variant="contained" color="primary" disabled={!!busy} onClick={() => csvInput.current.click()}>{busy === 'csv' ? 'Uploading CSV...' : 'Upload CSV'}</Button>
                 </div>
-                <div role="status" aria-live="polite">{gedMessage}</div>
-                <div role="status" aria-live="polite">{csvMessage}</div>
-            </Grid>
-            <Grid item style={{ flex: '0 0 auto', marginLeft: '24px' }}>
-                <div className={classes.toolbarHeading}>Actions</div>
-                <Button variant="outlined" className={`${classes.toolbarButton} ${classes.dupesButton}`}
-                    disabled={dupesProcessing} onClick={dupesClicked}>
-                    {dupesProcessing ? 'Creating Dupe List...' : 'Create Dupe List'}
-                </Button>
-            </Grid>
-            <DriveExports onDuplicatesImported={() => handleResponse('Duplicate list imported', { status: 'success' })} />
-            <Grid item xs={12} >
-                <div className={classes.sectionHeader} style ={{marginTop : '15px'}}>Operations</div>
-                {oktoprocess(gedinfo) && <div className={classes.sectionHeader}>People and Events</div>}
-                {oktoprocess(gedinfo) && <div><Link href="#" onClick={(event) => importPeopleClicked(event, 1)}>Import Persons</Link>
-                    </div>}             
-                {(oktomissinglocs(gedinfo) || oktogeocode(gedinfo)|| oktoupdatecounties(gedinfo)) && <div className={classes.sectionHeader}>Location Processing</div>}
-                {oktomissinglocs(gedinfo) && <div><Link href="#" onClick={(event) => addMissingLocationsClicked(event, 1)}>Adding missing locations</Link></div>}
-                {oktogeocode(gedinfo) && <div><Link href="#" onClick={(event) => updatePlaceCacheClicked(event, 1)}>GeoCode Location entries</Link></div>}                            
-                {oktoupdatecounties(gedinfo) && <div><Link href="#" onClick={(event) => updateCountyCountryClicked(event, 1)}>Apply cached coordinates to people</Link></div>}
-            </Grid>
-        </Grid>
-    );
-};
+            </div>
+            {children}
+            {selectedSummary}
+            {ready && !selection.personsProcessed && <div className="cp-inline-tool">
+                <div><h3>Import people</h3><p>Load the people from the selected GED file.</p></div>
+                <Button variant="outlined" disabled={!!busy} onClick={() => run('people', addPersons, 'Import people')}>{busy === 'people' ? 'Importing people...' : 'Import Persons'}</Button>
+            </div>}
+            <p className="cp-context-note">Place tools apply to the selected import. Drive exports include all your imports.</p>
+        </section>
 
-export default GedOperations;
+        <section className="cp-panel" role="tabpanel" id="cp-panel-places" aria-labelledby="cp-tab-places" hidden={activeTab !== 'places'}>
+            <div className="cp-section-heading"><div><h2>Place processing</h2><p>Fill missing coordinates while preserving coordinates supplied with your CSV.</p></div></div>
+            {selectedSummary}
+            {!ready && <p className="cp-context-note">Select an imported file on the Imports tab to use these tools.</p>}
+            <div className="cp-place-steps">
+                <div className="cp-place-step"><span className="cp-step-number">1</span><div><h3>Add missing locations</h3>
+                    <p>Add places that need coordinates to the place cache.</p>
+                    <Button variant="outlined" disabled={!!busy || !ready || !selection.personsProcessed || !!selection.missingLocationsProcessed}
+                        onClick={() => run('places', addPersonLocations, 'Add missing locations')}>{busy === 'places' ? 'Adding locations...' : 'Add missing locations'}</Button>
+                    {selection?.missingLocationsProcessed && <span className="cp-badge cp-badge-success">Completed</span>}</div></div>
+                <div className="cp-place-step"><span className="cp-step-number">2</span><div><h3>Geocode the place cache</h3>
+                    <p>Look up coordinates for eligible unsearched cache entries. This updates the shared place cache.</p>
+                    <Button variant="outlined" disabled={!!busy || !ready || !selection.missingLocationsProcessed}
+                        onClick={() => run('geocode', updatePlaceCacheLocations, 'Geocode location entries')}>{busy === 'geocode' ? 'Geocoding...' : 'GeoCode Location entries'}</Button></div></div>
+                <div className="cp-place-step"><span className="cp-step-number">3</span><div><h3>Apply coordinates to people</h3>
+                    <p>Copy matching cached coordinates into missing fields in the selected import.</p>
+                    <Button variant="contained" color="primary" disabled={!!busy || !ready || !selection.missingLocationsProcessed}
+                        onClick={() => run('coordinates', updatePersonLocations, 'Apply cached coordinates to people')}>{busy === 'coordinates' ? 'Applying coordinates...' : 'Apply cached coordinates to people'}</Button></div></div>
+            </div>
+        </section>
 
-const oktoupdatecounties = (d)=>{
-    if(!d) return false;
-
-    if(!d.missingLocationsProcessed) return false;
-   
-    return true;
+        <DriveExports activeTab={activeTab} onTabChange={onTabChange} duplicateTools={legacyDuplicates}
+            onDuplicatesImported={() => handleResponse('Duplicate list imported', { status: 'success' })} />
+        {message && <p className="cp-operation-status" role="status" aria-live="polite">{message}</p>}
+    </>;
 }
-
-const oktogeocode = (d)=>{
-    if(!d) return false;
- 
-    if(d.missingLocationsProcessed)
-        return true;
-
-    return false;
-};
-
-const oktomissinglocs =(d)=>{
-    if(!d) return false;
-
-    if(d.missingLocationsProcessed) return false;
-
-    if(d.personsProcessed)
-        return true;
-
-    return false;
-}
-
-
-
-const oktoprocess =(d)=>{
-    if(!d) return false;
-
-    if(!d.personsProcessed)
-        return true;
-
-    return false;
-};
-
-// if(d.personsProcessed)
-// result += 'P';
-// if(d.ccProcessed)
-// result += 'C';
-// if(d.geocodingProcessed)
-// result += 'G';
-// if(d.missingLocationsProcessed)
-// result += 'M';
-// if(d.dupesProcessed)
-// result += 'D';

@@ -1,70 +1,31 @@
-import React, { useEffect, useRef ,useState} from 'react';
-import Checkbox from '@mui/material/Checkbox';
-import FormGroup from '@mui/material/FormGroup';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import {useStyles} from './styleFuncs.jsx';
-import { useTheme } from '@mui/material/styles';
-import Link from '@mui/material/Link';
+import React, { useEffect, useRef, useState } from 'react';
 
-const MessageContainer = ({ messages,clearClicked }) => {
- 
-    const theme = useTheme();
-    const classes = useStyles(theme);
-    const [announcementsVisible, setAnnouncementsVisible] = useState(true);
-    const [refreshsVisible, setRefreshsVisible] = useState(false);
-    const [operationsVisible, setOperationsVisible] = useState(true);
-    // const messageRef = useRef();
-
-    // useEffect(() => {
-    //     if (messageRef && messageRef.current) {
-    //         const { scrollHeight, clientHeight } = messageRef.current;
-    //         messageRef.current.scrollTo({ left: 0, top: scrollHeight - clientHeight, behavior: 'smooth' });
-    //     }
-    // }, [messages]);
-
-
-
-    let filterMessages =[];
-
-    if(messages){
-        for(let m of messages){
-            if(m.msgType === 'announce' && announcementsVisible){
-                filterMessages.push(m.message);
-            }
-            if(m.msgType === 'refresh' && refreshsVisible){
-                filterMessages.push(m.message);
-            }
-            if(m.msgType === 'crud' && operationsVisible){
-                filterMessages.push(m.message);
-            }
-            if(m.msgType === 'error' ){
-                filterMessages.push(m.message);
-            }
-        }
-    }
-      // ref={messageRef}
-    return <div className='message-container' >
-     
-        <FormGroup aria-label="position" row >      
-            <FormControlLabel checked={announcementsVisible} value="start" sx={{ marginLeft:0}} 
-            control={<Checkbox  onChange={e => {setAnnouncementsVisible(e.target.checked);}}
-           sx={{padding: '0px' }} />}  label="Announcements"  labelPlacement="start"  />        
-            <FormControlLabel checked={refreshsVisible} value="start" sx={{ marginLeft:5}} 
-            control={<Checkbox  onChange={e => {setRefreshsVisible(e.target.checked);}}
-            sx={{padding: '0px' }} />}  label="Refreshes"  labelPlacement="start"  />        
-            <FormControlLabel checked={operationsVisible} value="start" sx={{ marginLeft:5}} 
-            control={<Checkbox  onChange={e => {setOperationsVisible(e.target.checked);}}
-            sx={{padding: '0px' }} />}  label="Operations"  labelPlacement="start"  />     
-            <Link href="#" onClick = {(event,id)=>{clearClicked(event)} }  style = {{marginLeft :25}}>Clear</Link>
-
-        </FormGroup>
-
-        <div className = {classes.scroll}>
-        {filterMessages.map((m, index) =>
-            <div key={index} className = {classes.scrollitem} >  {m}   </div>
-        )}
+export default function MessageContainer({ messages = [], clearClicked }) {
+    const [announcements, setAnnouncements] = useState(true);
+    const [refreshes, setRefreshes] = useState(false);
+    const [operations, setOperations] = useState(true);
+    const consoleRef = useRef(null);
+    const follow = useRef(true);
+    const visible = messages.filter(message => message.msgType === 'error'
+        || (message.msgType === 'announce' && announcements)
+        || (message.msgType === 'refresh' && refreshes)
+        || (['crud', 'success'].includes(message.msgType) && operations));
+    useEffect(() => {
+        if (follow.current && consoleRef.current) consoleRef.current.scrollTop = consoleRef.current.scrollHeight;
+    }, [messages, announcements, refreshes, operations]);
+    return <div className="message-container">
+        <div className="cp-feedback-filters" role="group" aria-label="Feedback filters">
+            <label><input type="checkbox" checked={announcements} onChange={event => setAnnouncements(event.target.checked)} />Announcements</label>
+            <label><input type="checkbox" checked={refreshes} onChange={event => setRefreshes(event.target.checked)} />Refreshes</label>
+            <label><input type="checkbox" checked={operations} onChange={event => setOperations(event.target.checked)} />Operations</label>
+            <button type="button" onClick={clearClicked}>Clear</button>
         </div>
-    </div>
+        <div className="cp-console" ref={consoleRef} role="log" aria-label="Operation feedback" aria-live="polite"
+            tabIndex={0} onScroll={event => {
+                const box = event.currentTarget;
+                follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+            }}>
+            {visible.map((message, index) => <div key={index} className={message.msgType === 'error' ? 'cp-console-error' : ''}>{message.message}</div>)}
+        </div>
+    </div>;
 }
-
-export default MessageContainer;
