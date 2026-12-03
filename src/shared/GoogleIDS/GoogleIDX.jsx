@@ -20,14 +20,14 @@ import {styles} from "./styles/styles.jsx";
 
     /* global google */
 
-    const {IdsLogInDetailsVisible,setIdsLoginScreenVisible,user, LoggedOut, TestLogin} = props;
+    const {IdsLogInDetailsVisible,setIdsLoginScreenVisible,user, LoggedOut, TestLogin, withBackdrop} = props;
 
     return (
       <div>
-         <Box id = "spacerbox"  sx={{
+         {withBackdrop && <Box id = "spacerbox"  sx={{
               "position": "absolute",
-              "top": "-1",
-              "right": "1",
+              "top": -1,
+              "right": 1,
               "width": "125px",
               "height": "70px",
               "backgroundColor": "white",
@@ -35,7 +35,7 @@ import {styles} from "./styles/styles.jsx";
               "borderRadius": "1px 1px 1px 25px",
               "zIndex": "-1"
             }}
-          ></Box>
+          ></Box>}
 
         <div><ImageButton url={user.picture} name={user.name || user.email} onClick={()=>setIdsLoginScreenVisible(true)}/></div>
             
@@ -52,7 +52,7 @@ import {styles} from "./styles/styles.jsx";
  }
 
 function GoogleIDSConnect(props) {
-    const {IdsLogInDetailsVisible,setIdsLoginScreenVisible,config, setTokenExpiration,refetch} = props;
+    const {IdsLogInDetailsVisible,setIdsLoginScreenVisible,config, setTokenExpiration,refetch, withBackdrop = true} = props;
     const theme = useTheme();
     const classes = styles(theme);
     const client = useApolloClient();
@@ -194,10 +194,10 @@ function GoogleIDSConnect(props) {
     const renderElement = ()=>{
       if(!user)
          return <div>
-                    <Box id = "spacerbox"  sx={{
+                    {withBackdrop && <Box id = "spacerbox"  sx={{
                         "position": "absolute",
-                        "top": "-1",
-                        "right": "-1",
+                        "top": -1,
+                        "right": -1,
                         "width": "250px",
                         "height": "70px",
                         "backgroundColor": "white",
@@ -205,7 +205,7 @@ function GoogleIDSConnect(props) {
                         "borderRadius": "1px 1px 1px 25px",
                         "zIndex": "-1"
                       }}
-                    ></Box>
+                    ></Box>}
                     <div id= "signInDiv" className = {classes.show}></div>
                 </div>;
 
@@ -224,7 +224,7 @@ function GoogleIDSConnect(props) {
                   setIdsLoginScreenVisible = {setIdsLoginScreenVisible}
                   LoggedOut = {LoggedOut}
                   TestLogin = {TestLogin}
-                  user = {user} ></RenderLogin>
+                  user = {user} withBackdrop={withBackdrop} ></RenderLogin>
         }
     
         

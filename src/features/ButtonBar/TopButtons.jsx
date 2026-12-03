@@ -82,7 +82,8 @@ function TopButtons(props) {
     var selection = getPageName(route.pathname, metaSubset.sites);
 
     const showDiagramControls = selection.appId === 2;
-    const showControlPanelControls = selection.appId === 11;
+    const isControlPanel = route.pathname === '/controlpanel';
+    const showControlPanelControls = selection.appId === 11 && !isControlPanel;
     const showAppList = metaSubset.siteCount > 1;
     const isHomePage = route.pathname === '/' || route.pathname === '/default';
 
@@ -108,10 +109,11 @@ function TopButtons(props) {
     //console.log('top buttons: ', selection);
 
     return (
-      <Toolbar sx={{position: 'sticky', top: 0, zIndex: theme.zIndex.appBar,
-          backgroundColor: 'transparent', pointerEvents: 'none',
+      <Toolbar style={{ display: 'flex', alignItems: 'center' }} sx={{position: 'sticky', top: 0, zIndex: theme.zIndex.appBar,
+          backgroundColor: route.pathname === '/controlpanel' ? '#fff' : 'transparent',
+          borderBottom: route.pathname === '/controlpanel' ? '1px solid #dde2ec' : 'none', pointerEvents: 'none',
           '& > :not(#titleButton)': {pointerEvents: 'auto'}}}>
-          {selection.appId != 1 && <IconButton
+          {selection.appId != 1 && !isControlPanel && <IconButton
             className={classes.menuButton}
             color="inherit"
             aria-label="Menu"
@@ -162,10 +164,15 @@ function TopButtons(props) {
 
 
           <Button id="titleButton" color="inherit" className={classes.grow} disableRipple
+              tabIndex={isControlPanel ? -1 : undefined}
+              style={isControlPanel
+                  ? { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)',
+                      margin: 0, padding: 0, minWidth: 0, maxWidth: 'calc(100% - 240px)', overflow: 'hidden' }
+                  : { flex: '1 1 0', minWidth: 0, overflow: 'hidden' }}
               sx={{backgroundColor: 'transparent', '&:hover': {backgroundColor: 'transparent'},
                   pointerEvents: 'none'}}>
               {!isHomePage && <Typography variant="h6" color="inherit" className={classes.tolowerBtn}
-                  sx={{backgroundColor: theme.palette.background.paper, px: 1, py: 0.25, borderRadius: 1}}>
+                  sx={{backgroundColor: theme.palette.background.paper, px: 1, py: 0.25, borderRadius: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>
                   {selection.title}
               </Typography>}
           </Button>
@@ -191,24 +198,24 @@ function TopButtons(props) {
            </IconButton>
           }
 
-          { showAppList &&
-            <IconButton
-              className={classes.menuButton}
-              color="inherit"
-              sx={{color: 'text.primary', backgroundColor: 'background.paper', mr: 1}}
-              aria-label="Applications menu"
-              onClick={()=>{
-                  if(ShowAppListDialog)
-                    siteDialogClose();
-                  else
-                    siteDialogOpen();
-                  }}
-              size="large">
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10,
+              flexShrink: 0, position: 'relative' }}>
+            {showAppList && <IconButton
+                color="inherit"
+                style={{ width: 48, height: 48, margin: 0, border: '1px solid #1b1b1b', borderRadius: '50%',
+                    backgroundColor: '#fff', position: 'relative', zIndex: 2, flexShrink: 0 }}
+                aria-label="Applications menu"
+                onClick={() => {
+                    if (ShowAppListDialog) siteDialogClose();
+                    else siteDialogOpen();
+                }}
+                size="large">
                 <AppsIcon />
-            </IconButton>
-          }
-
-          <GoogleIDSConnect refetch={refetch}  />
+            </IconButton>}
+            <div style={{ position: 'relative', zIndex: 1, flexShrink: 0 }}>
+                <GoogleIDSConnect refetch={refetch} withBackdrop={!isControlPanel} />
+            </div>
+          </div>
 
       </Toolbar>
     );
