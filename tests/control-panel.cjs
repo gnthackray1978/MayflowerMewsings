@@ -22,6 +22,8 @@ let complete = false;
 let starts = 0;
 let stops = 0;
 let configurationReads = 0;
+let csvUpdatePending;
+let failCsvUpdate = false;
 const handlers = {};
 const imports = [
   { id: 2, name: 'Bannanas.ged', size: 4910, dateImported: '19/04/2024', importStatus: 'PCM' },
@@ -89,6 +91,18 @@ const drive = { connected: true, email: 'genealogy@example.test', connectionId: 
 global.fetch = async (url, options) => {
   if (url.endsWith('/config')) { configurationReads++; return response({ configured: true }); }
   if (url.endsWith('/connection')) return response(drive);
+  if (url.endsWith('/data/persons/csv/imports')) {
+    assert.equal(options.headers.Authorization, 'Bearer simulated-id-token');
+    return response([{ id: 4, fileName: 'original.csv', activeTrees: 2 }, { id: 5, fileName: 'other.csv', activeTrees: 1 }]);
+  }
+  if (url.includes('/data/persons/csv/4?')) {
+    assert.equal(options.method, 'PUT'); assert.equal(options.headers['Content-Type'], 'text/csv');
+    assert.equal(options.headers.Authorization, 'Bearer simulated-id-token');
+    assert.equal(options.body.name, 'updated.csv');
+    calls.push({ key: 'updateCsv', route: url, file: options.body });
+    if (failCsvUpdate) return { ok: false, status: 503, json: async () => ({ error: 'Previous import preserved. Retry the upload.' }) };
+    return new Promise(resolve => { csvUpdatePending = () => resolve(response({ importId: 4, rowsImported: 42, reusedTrees: 2, newTrees: 1, inactiveTrees: 1, reactivatedTrees: 0 })); });
+  }
   const body = options.body ? JSON.parse(options.body) : null;
   calls.push({ route: url, body });
   if (url.endsWith('/duplicates/preview')) return response({ fileId: body.fileId, reportType: complete ? 'complete' : 'sample',
@@ -189,6 +203,40 @@ function capture(name) {
     csv.dispatchEvent(new window.Event('change', { bubbles: true }));
   });
   assert.equal(calls.at(-1).key, 'uploadCsv');
+  await click(button('Update existing CSV'));
+  const target = document.getElementById('csv-update-import');
+  assert.equal(target.options.length, 3);
+  assert.equal(button('Replace selected CSV data').disabled, true);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set.call(target, '4');
+    target.dispatchEvent(new window.Event('change', { bubbles: true }));
+    const updatedFile = document.getElementById('csv-update-file');
+    Object.defineProperty(updatedFile, 'files', { configurable: true, value: [new window.File(['replacement'], 'updated.csv')] });
+    updatedFile.dispatchEvent(new window.Event('change', { bubbles: true }));
+  });
+  assert.equal(calls.filter(call => call.key === 'updateCsv').length, 0);
+  capture('csv-update');
+  await click(button('Replace selected CSV data'));
+  assert.equal(calls.at(-1).key, 'updateCsv');
+  assert.equal(calls.at(-1).route, 'https://api.example.test/data/persons/csv/4?fileName=updated.csv');
+  assert.equal(button('Upload CSV').disabled, true);
+  assert.equal(document.querySelector('button[aria-label="Actions for Bannanas.ged"]').disabled, true);
+  await act(async () => { csvUpdatePending(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  assert.match(document.querySelector('[role="log"]').textContent, /Updated 42 people/);
+  assert.match(document.getElementById('csv-update-panel').textContent, /1 inactive/);
+  assert.equal(button('Upload CSV').disabled, false);
+  assert.equal(button('Replace selected CSV data').disabled, true);
+  failCsvUpdate = true;
+  await act(async () => {
+    const updatedFile = document.getElementById('csv-update-file');
+    Object.defineProperty(updatedFile, 'files', { configurable: true, value: [new window.File(['replacement'], 'updated.csv')] });
+    updatedFile.dispatchEvent(new window.Event('change', { bubbles: true }));
+  });
+  await click(button('Replace selected CSV data'));
+  assert.match(document.getElementById('csv-update-panel').textContent, /Previous import preserved/);
+  assert.equal(button('Replace selected CSV data').disabled, false);
+  assert.equal(button('Upload CSV').disabled, false);
+  await click(button('Hide CSV update'));
   await act(async () => handlers.announce('Additional message', ''));
   const filters = document.querySelector('.cp-feedback-filters');
   await click(filters.querySelector('input'));

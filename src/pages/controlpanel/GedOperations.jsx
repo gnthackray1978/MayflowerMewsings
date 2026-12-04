@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@material-ui/core';
 import DriveExports from './DriveExports.jsx';
+import CsvUpdate from './CsvUpdate.jsx';
 import { addGed, updatePlaceCacheLocations, updatePersonLocations, addPersonLocations, addPersons, addDupes, uploadPersonsCsv } from './data.jsx';
 
 export default function GedOperations({ activeTab, selection, hasSelection, handleResponse, selectedSummary, children, onTabChange, onBusyChange }) {
@@ -66,6 +67,8 @@ export default function GedOperations({ activeTab, selection, hasSelection, hand
             </div>
             {children}
             {selectedSummary}
+            <CsvUpdate disabled={!!busy} onBusyChange={value => setBusy(value ? 'csv-update' : '')}
+                onUpdated={summary => handleResponse(summary, { status: 'success' })} />
             {ready && !selection.personsProcessed && <div className="cp-inline-tool">
                 <div><h3>Import people</h3><p>Load the people from the selected GED file.</p></div>
                 <Button variant="outlined" disabled={!!busy} onClick={() => run('people', addPersons, 'Import people')}>{busy === 'people' ? 'Importing people...' : 'Import Persons'}</Button>
