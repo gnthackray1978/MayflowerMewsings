@@ -31,9 +31,10 @@ import {useStyles} from '../../pages/search/styleFuncs.jsx';
             key={headCell.id}
             align={headCell.numeric ? 'right' : 'left'}
             padding={headCell.disablePadding ? 'none' : 'default'}
-            sortDirection={orderBy === headCell.id ? order : false}
+            sortDirection={headCell.sortable !== false && orderBy === headCell.id ? order : false}
             style={{ width: headCell.width }}
           >
+            {headCell.sortable === false ? headCell.label : (
             <TableSortLabel
               active={orderBy === headCell.id}
               direction={orderBy === headCell.id ? order : 'asc'}
@@ -46,6 +47,7 @@ import {useStyles} from '../../pages/search/styleFuncs.jsx';
                 </span>
               ) : null}
             </TableSortLabel>
+            )}
           </TableCell>
         ))}
       </TableRow>

@@ -161,6 +161,7 @@ export  function useTableState(ReturnData,defaultParams, subSchema) {
     handleChangePage,
     handleChangeRowsPerPage,
     isSelected,
+    refetch,
     filterFieldChanged    
   };
 }
