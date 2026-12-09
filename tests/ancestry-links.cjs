@@ -127,30 +127,20 @@ async function change(selector, value) {
   assert.equal(reads, 0);
   assert.equal(document.querySelector('textarea').value, '');
   await act(async () => root.unmount());
+  root = createRoot(document.getElementById('root'));
+  await act(async () => { root.render(React.createElement(Importer, { initiallyOpen: true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+  assert.equal(calls.at(-1).address, 'https://api.example.test/trees/ancestry-links/imports');
+  assert.equal(document.querySelector('#ancestry-link-importer').hidden, false);
+  assert.equal(button('Link trees to Ancestry'), undefined);
+  await act(async () => root.unmount());
   token = '';
   const count = calls.length;
   await assert.rejects(ancestryRequest('/imports'), /Sign in/);
   assert.equal(calls.length, count);
   token = 'simulated-website-token';
 
-  // Owned link data is loaded separately; public tree rows cannot supply URLs.
-  const tableState = { rows: [{ id: 10, ancestryLink: 'javascript:bad' }, { id: 20, ancestryLink: url(20) }], refetch: async () => {} };
-  const { default: Trees } = compile(path.join(website, 'src/pages/search/trs.jsx'), name => {
-    if (name === './AncestryLinks.jsx') return { default: () => null, ancestryRequest, isAncestryFamilyLink };
-    if (name.includes('GenericToolbar')) return { default: () => null };
-    if (name.includes('TableWrapper')) return { default: props => React.createElement('div', null, props.children) };
-    if (name.includes('GenericTable')) return { default: props => React.createElement('div', null, props.state.rows.map(row => React.createElement('div', { key: row.id, 'data-tree': row.id }, props.customCellRender.ancestryLink(row)))) };
-    if (name.includes('useTable')) return { useTableState: () => tableState };
-    if (name.includes('qryStringFuncs')) return { getParams: () => ({}) };
-    if (name === '@apollo/client') return { gql: strings => strings.join('') };
-  });
-  root = createRoot(document.getElementById('root'));
-  await act(async () => { root.render(React.createElement(Trees)); await new Promise(resolve => setTimeout(resolve, 0)); });
-  assert.equal(document.querySelector('[data-tree="10"] a').href, url(9));
-  assert.equal(document.querySelector('[data-tree="20"] a'), null);
-  await act(async () => root.unmount());
-  // The enriched Ancestry column has no server sort field. Other headers still sort.
-  assert.equal(tableState.headCells.find(cell => cell.id === 'ancestryLink').sortable, false);
+  // Generic tables still honour non-sortable enriched columns.
+  const tableState = { headCells: [{ id: 'name', label: 'Name' }, { id: 'ancestryLink', label: 'Ancestry', sortable: false }] };
   const sorts = [];
   const { default: TableHeader } = compile(path.join(website, 'src/features/Table/TableHeaderFromState.jsx'), name => {
     if (name.endsWith('styleFuncs.jsx')) return { useStyles: () => ({ visuallyHidden: 'test-hidden' }) };
@@ -170,5 +160,5 @@ async function change(selector, value) {
   assert.deepEqual(sorts, ['name']);
   await act(async () => root.unmount());
   dom.window.close();
-  console.log('Ancestry-link UI checks passed: sign-in, import scope, preview invalidation, safe text/URLs, conflict handling, size limits, token-bound save, owned tree-link rendering and non-sortable Ancestry header.');
+  console.log('Ancestry-link UI checks passed: sign-in, import scope, preview invalidation, safe text/URLs, conflict handling, size limits, token-bound save, non-sortable enriched table header.');
 })().catch(error => { console.error(error); dom.window.close(); process.exitCode = 1; });

@@ -27,8 +27,8 @@ const field = { display: 'block', width: '100%', padding: 10, font: 'inherit', b
 const cell = { padding: '9px 10px', borderBottom: '1px solid #e5e8ef', textAlign: 'left', verticalAlign: 'top', overflowWrap: 'anywhere' };
 const describe = { ready: 'Ready to save', unchanged: 'Already linked', conflict: 'Existing link differs', ambiguous: 'Multiple tree matches', unmatched: 'No matching tree', duplicate: 'Duplicate source mapping' };
 
-export default function AncestryLinks({ onSaved, onOpened, request = ancestryRequest }) {
-    const [open, setOpen] = useState(false);
+export default function AncestryLinks({ onSaved, onOpened, initiallyOpen = false, request = ancestryRequest }) {
+    const [open, setOpen] = useState(initiallyOpen);
     const [imports, setImports] = useState(null);
     const [importId, setImportId] = useState('');
     const [html, setHtml] = useState('');
@@ -52,6 +52,7 @@ export default function AncestryLinks({ onSaved, onOpened, request = ancestryReq
         } catch (error) { if (current(id)) setMessage(error.message); }
         finally { if (current(id)) setBusy(''); }
     };
+    useEffect(() => { if (initiallyOpen) loadImports(); }, [initiallyOpen, request]);
     const toggle = () => {
         setOpen(!open);
         if (!open) { if (imports === null) loadImports(); onOpened?.(); }
@@ -94,9 +95,9 @@ export default function AncestryLinks({ onSaved, onOpened, request = ancestryReq
     const counts = {};
     for (const proposal of preview?.proposals || []) counts[proposal.status] = (counts[proposal.status] || 0) + 1;
     return <section style={box} aria-label="Ancestry tree links">
-        <Button onClick={toggle} aria-expanded={open} aria-controls="ancestry-link-importer" style={{ textTransform: 'none', paddingLeft: 0 }}>
+        {!initiallyOpen && <Button onClick={toggle} aria-expanded={open} aria-controls="ancestry-link-importer" style={{ textTransform: 'none', paddingLeft: 0 }}>
             {open ? 'Hide Ancestry link importer' : 'Link trees to Ancestry'}
-        </Button>
+        </Button>}
         <div id="ancestry-link-importer" hidden={!open}>
             <p style={{ margin: '8px 0 16px' }}>Paste copied Ancestry search-result HTML, preview its subtree matches, then save the ready links. Existing different links are kept for review.</p>
             <div style={{ display: 'flex', alignItems: 'end', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
